@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "vow-services"
+    static_configs:
+      - targets:
+          - "identity:8080"
+          - "user:8081"
+          - "profile:8082"
+          - "matching:8083"
+          - "interaction:8084"
+          - "messaging-api:8085"
+          - "messaging-gateway:8086"
+          - "media:8087"
+          - "notification:8088"
+          - "subscription:8089"
+          - "moderation:8090"
+          - "analytics:8091"
+    metrics_path: /metrics

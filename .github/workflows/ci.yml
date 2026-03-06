@@ -1,0 +1,110 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint_test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install sqlx-cli
+        run: cargo install sqlx-cli --no-default-features --features postgres
+
+      - name: Set env
+        run: |
+          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
+          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
+
+      - name: Run migrations
+        run: sqlx migrate run --source ./db/migrations
+
+      - name: Fmt
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Test
+        run: cargo test --all
+
+      - name: Coverage (70% threshold)
+        run: |
+          cargo install cargo-llvm-cov --locked
+          cargo llvm-cov --all --fail-under-lines 70
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: table
+
+  docker_build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - identity
+          - user
+          - profile
+          - matching
+          - interaction
+          - messaging-api
+          - messaging-gateway
+          - media
+          - notification
+          - subscription
+          - moderation
+          - analytics
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build
+        run: |
+          case "${{ matrix.service }}" in
+            messaging-api) docker build -t vow/messaging-api:ci ./services/messaging/api ;;
+            messaging-gateway) docker build -t vow/messaging-gateway:ci ./services/messaging/gateway ;;
+            *) docker build -t vow/${{ matrix.service }}:ci ./services/${{ matrix.service }} ;;
+          esac

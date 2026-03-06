@@ -1,0 +1,2 @@
+[sqlx]
+# Intentionally minimal. Use DATABASE_URL / SUPABASE_DATABASE_URL at runtime.

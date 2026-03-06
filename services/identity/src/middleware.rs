@@ -19,7 +19,11 @@ pub struct AuthUser {
 struct Claims {
     sub: String,
     sid: String,
+    #[allow(dead_code)]
+    exp: i64,
+    #[allow(dead_code)]
     iss: String,
+    #[allow(dead_code)]
     aud: String,
 }
 

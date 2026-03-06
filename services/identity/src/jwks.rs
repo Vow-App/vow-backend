@@ -7,6 +7,7 @@ use crate::{config::IdentityConfig, models::{Jwk, Jwks}};
 pub struct JwtKeys {
     pub encoding: jsonwebtoken::EncodingKey,
     pub decoding: jsonwebtoken::DecodingKey,
+    #[allow(dead_code)]
     pub kid: String,
     pub jwks: Jwks,
 }

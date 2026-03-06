@@ -10,4 +10,5 @@ use crate::models::{Jwks, LoginRequest, RefreshRequest, SignupRequest, TokenPair
         (name = "auth", description = "Authentication")
     )
 )]
+#[allow(dead_code)]
 pub struct ApiDoc;

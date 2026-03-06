@@ -64,12 +64,12 @@ pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): J
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
 
-    if let Err(_) = sqlx::query("insert into identity.accounts (user_id, login, password_hash) values ($1, $2, $3)")
+    if sqlx::query("insert into identity.accounts (user_id, login, password_hash) values ($1, $2, $3)")
         .bind(user_id)
         .bind(&login)
         .bind(password_hash)
         .execute(&mut *tx)
-        .await
+        .await.is_err()
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
@@ -163,10 +163,7 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Js
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
 
-    let ok = match security::verify_password(&st.cfg, &req.password, &password_hash) {
-        Ok(v) => v,
-        Err(_) => false,
-    };
+    let ok = security::verify_password(&st.cfg, &req.password, &password_hash).unwrap_or_default();
 
     let _ = sqlx::query("insert into identity.login_attempts (login, ip, success) values ($1, $2::inet, $3)")
         .bind(&req.login)
@@ -205,13 +202,13 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Js
     };
     let expires_at = Utc::now() + Duration::seconds(st.cfg.refresh_token_ttl_seconds);
 
-    if let Err(_) = sqlx::query("insert into identity.refresh_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)")
+    if sqlx::query("insert into identity.refresh_tokens (session_id, user_id, token_hash, expires_at) values ($1, $2, $3, $4)")
         .bind(sess_id)
         .bind(user_id)
         .bind(refresh_hash)
         .bind(expires_at)
         .execute(&mut *tx)
-        .await
+        .await.is_err()
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }

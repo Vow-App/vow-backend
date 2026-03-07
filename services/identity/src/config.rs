@@ -63,7 +63,9 @@ impl IdentityConfig {
         let argon2_secret_salt = std::env::var("ARGON2_SECRET_SALT")?;
         let refresh_token_pepper = std::env::var("REFRESH_TOKEN_PEPPER")?;
 
-        let otel_exporter_url = std::env::var("OTEL_EXPORTER_URL").ok().filter(|s| !s.is_empty());
+        let otel_exporter_url = std::env::var("OTEL_EXPORTER_URL")
+            .ok()
+            .filter(|s| !s.is_empty());
         let rust_log = std::env::var("RUST_LOG").ok().filter(|s| !s.is_empty());
 
         let cfg = Self {

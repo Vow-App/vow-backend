@@ -19,5 +19,8 @@ pub fn encoding_key_from_pem(pem: &str) -> anyhow::Result<EncodingKey> {
 pub fn decoding_key_from_jwk_n_e(n: &str, e: &str) -> anyhow::Result<DecodingKey> {
     let n = URL_SAFE_NO_PAD.decode(n.as_bytes())?;
     let e = URL_SAFE_NO_PAD.decode(e.as_bytes())?;
-    Ok(DecodingKey::from_rsa_components(&base64::engine::general_purpose::STANDARD.encode(n), &base64::engine::general_purpose::STANDARD.encode(e))?)
+    Ok(DecodingKey::from_rsa_components(
+        &base64::engine::general_purpose::STANDARD.encode(n),
+        &base64::engine::general_purpose::STANDARD.encode(e),
+    )?)
 }

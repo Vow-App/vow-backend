@@ -2,7 +2,11 @@ use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
-pub fn init_tracing(service_name: &str, otel_exporter_url: Option<&str>, rust_log: Option<&str>) -> anyhow::Result<()> {
+pub fn init_tracing(
+    service_name: &str,
+    otel_exporter_url: Option<&str>,
+    rust_log: Option<&str>,
+) -> anyhow::Result<()> {
     let filter = tracing_subscriber::EnvFilter::try_new(rust_log.unwrap_or("info"))
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
 
@@ -14,7 +18,10 @@ pub fn init_tracing(service_name: &str, otel_exporter_url: Option<&str>, rust_lo
             .tracing()
             .with_exporter(exporter)
             .with_trace_config(opentelemetry_sdk::trace::Config::default().with_resource(
-                opentelemetry_sdk::Resource::new(vec![opentelemetry::KeyValue::new("service.name", service_name.to_string())]),
+                opentelemetry_sdk::Resource::new(vec![opentelemetry::KeyValue::new(
+                    "service.name",
+                    service_name.to_string(),
+                )]),
             ))
             .install_batch(opentelemetry_sdk::runtime::Tokio)?;
 
@@ -26,7 +33,10 @@ pub fn init_tracing(service_name: &str, otel_exporter_url: Option<&str>, rust_lo
             .with(otel_layer)
             .init();
     } else {
-        tracing_subscriber::registry().with(filter).with(fmt_layer).init();
+        tracing_subscriber::registry()
+            .with(filter)
+            .with(fmt_layer)
+            .init();
     }
 
     Ok(())

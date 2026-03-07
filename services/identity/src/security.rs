@@ -22,7 +22,11 @@ pub fn hash_password(cfg: &IdentityConfig, password: &str) -> anyhow::Result<Str
     Ok(hash)
 }
 
-pub fn verify_password(cfg: &IdentityConfig, password: &str, password_hash: &str) -> anyhow::Result<bool> {
+pub fn verify_password(
+    cfg: &IdentityConfig,
+    password: &str,
+    password_hash: &str,
+) -> anyhow::Result<bool> {
     let parsed = PasswordHash::new(password_hash).map_err(|e| anyhow::anyhow!(e.to_string()))?;
     let argon2 = Argon2::default();
 
@@ -55,7 +59,12 @@ pub struct AccessClaims {
     pub sid: String,
 }
 
-pub fn sign_access_token(cfg: &IdentityConfig, encoding_key: &EncodingKey, user_id: Uuid, session_id: Uuid) -> anyhow::Result<(String, i64)> {
+pub fn sign_access_token(
+    cfg: &IdentityConfig,
+    encoding_key: &EncodingKey,
+    user_id: Uuid,
+    session_id: Uuid,
+) -> anyhow::Result<(String, i64)> {
     let now = Utc::now();
     let exp = now + Duration::seconds(cfg.access_token_ttl_seconds);
 

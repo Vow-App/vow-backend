@@ -31,7 +31,10 @@ struct Claims {
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = StatusCode;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let cfg = &state.cfg;
         let decoding_key: &DecodingKey = &state.jwt.decoding;
 
@@ -41,17 +44,23 @@ impl FromRequestParts<AppState> for AuthUser {
             .and_then(|v| v.to_str().ok())
             .ok_or(StatusCode::UNAUTHORIZED)?;
 
-        let token = auth.strip_prefix("Bearer ").ok_or(StatusCode::UNAUTHORIZED)?;
+        let token = auth
+            .strip_prefix("Bearer ")
+            .ok_or(StatusCode::UNAUTHORIZED)?;
 
         let mut validation = Validation::new(Algorithm::RS256);
         validation.set_issuer(&[cfg.jwt_issuer.as_str()]);
         validation.set_audience(&[cfg.jwt_audience.as_str()]);
 
-        let data = jsonwebtoken::decode::<Claims>(token, decoding_key, &validation).map_err(|_| StatusCode::UNAUTHORIZED)?;
+        let data = jsonwebtoken::decode::<Claims>(token, decoding_key, &validation)
+            .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
         let user_id = Uuid::parse_str(&data.claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
         let session_id = Uuid::parse_str(&data.claims.sid).map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-        Ok(AuthUser { user_id, session_id })
+        Ok(AuthUser {
+            user_id,
+            session_id,
+        })
     }
 }

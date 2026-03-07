@@ -1,4 +1,9 @@
-use axum::{extract::State, http::{HeaderMap, StatusCode}, response::IntoResponse, Json};
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response::IntoResponse,
+    Json,
+};
 use chrono::{Duration, Utc};
 use redis::AsyncCommands;
 use sqlx::{PgPool, Row};
@@ -28,10 +33,17 @@ fn get_ip(headers: &HeaderMap) -> Option<String> {
 }
 
 fn user_agent(headers: &HeaderMap) -> Option<String> {
-    headers.get("user-agent").and_then(|v| v.to_str().ok()).map(|s| s.to_string())
+    headers
+        .get("user-agent")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string())
 }
 
-pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): Json<SignupRequest>) -> impl IntoResponse {
+pub async fn signup(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<SignupRequest>,
+) -> impl IntoResponse {
     let ip = get_ip(&headers);
     let login = req.email.clone();
 
@@ -40,7 +52,10 @@ pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): J
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
 
-    let rl_key = format!("rl:signup:{}", ip.clone().unwrap_or_else(|| "unknown".to_string()));
+    let rl_key = format!(
+        "rl:signup:{}",
+        ip.clone().unwrap_or_else(|| "unknown".to_string())
+    );
     if let Ok(false) = rate_limit_simple(&mut redis_conn, &rl_key, 20, 60).await {
         return (StatusCode::TOO_MANY_REQUESTS, "rate_limited").into_response();
     }
@@ -55,21 +70,25 @@ pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): J
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
 
-    let user_id: Uuid = match sqlx::query_scalar("insert into vow.users (email) values ($1) returning id")
-        .bind(&login)
-        .fetch_one(&mut *tx)
-        .await
-    {
-        Ok(id) => id,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    };
+    let user_id: Uuid =
+        match sqlx::query_scalar("insert into vow.users (email) values ($1) returning id")
+            .bind(&login)
+            .fetch_one(&mut *tx)
+            .await
+        {
+            Ok(id) => id,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
 
-    if sqlx::query("insert into identity.accounts (user_id, login, password_hash) values ($1, $2, $3)")
-        .bind(user_id)
-        .bind(&login)
-        .bind(password_hash)
-        .execute(&mut *tx)
-        .await.is_err()
+    if sqlx::query(
+        "insert into identity.accounts (user_id, login, password_hash) values ($1, $2, $3)",
+    )
+    .bind(user_id)
+    .bind(&login)
+    .bind(password_hash)
+    .execute(&mut *tx)
+    .await
+    .is_err()
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
@@ -115,10 +134,11 @@ pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): J
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
 
-    let (access_token, expires_in) = match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, sess_id) {
-        Ok(v) => v,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    };
+    let (access_token, expires_in) =
+        match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, sess_id) {
+            Ok(v) => v,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
 
     Json(TokenPair {
         access_token,
@@ -128,27 +148,42 @@ pub async fn signup(State(st): State<AppState>, headers: HeaderMap, Json(req): J
     .into_response()
 }
 
-pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Json<LoginRequest>) -> impl IntoResponse {
+pub async fn login(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<LoginRequest>,
+) -> impl IntoResponse {
     let ip = get_ip(&headers);
     let mut redis_conn = match st.redis.get_multiplexed_async_connection().await {
         Ok(c) => c,
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
 
-    let rl_key = format!("rl:login:{}", ip.clone().unwrap_or_else(|| "unknown".to_string()));
+    let rl_key = format!(
+        "rl:login:{}",
+        ip.clone().unwrap_or_else(|| "unknown".to_string())
+    );
     if let Ok(false) = rate_limit_simple(&mut redis_conn, &rl_key, 30, 60).await {
         return (StatusCode::TOO_MANY_REQUESTS, "rate_limited").into_response();
     }
 
-    let row_result = sqlx::query("select user_id, password_hash from identity.accounts where login = $1")
-        .bind(&req.login)
-        .fetch_optional(&st.db)
-        .await;
+    let row_result =
+        sqlx::query("select user_id, password_hash from identity.accounts where login = $1")
+            .bind(&req.login)
+            .fetch_optional(&st.db)
+            .await;
 
     let row = match row_result {
         Ok(Some(r)) => r,
         Ok(None) => {
-            let _ : () = redis_conn.set_ex::<_,_,()> (format!("login_attempt:{}", ip.clone().unwrap_or_default()), 1, 60).await.unwrap_or(());
+            let _: () = redis_conn
+                .set_ex::<_, _, ()>(
+                    format!("login_attempt:{}", ip.clone().unwrap_or_default()),
+                    1,
+                    60,
+                )
+                .await
+                .unwrap_or(());
             return (StatusCode::UNAUTHORIZED, "invalid_credentials").into_response();
         }
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -165,12 +200,14 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Js
 
     let ok = security::verify_password(&st.cfg, &req.password, &password_hash).unwrap_or_default();
 
-    let _ = sqlx::query("insert into identity.login_attempts (login, ip, success) values ($1, $2::inet, $3)")
-        .bind(&req.login)
-        .bind(ip.clone())
-        .bind(ok)
-        .execute(&st.db)
-        .await;
+    let _ = sqlx::query(
+        "insert into identity.login_attempts (login, ip, success) values ($1, $2::inet, $3)",
+    )
+    .bind(&req.login)
+    .bind(ip.clone())
+    .bind(ok)
+    .execute(&st.db)
+    .await;
 
     if !ok {
         return (StatusCode::UNAUTHORIZED, "invalid_credentials").into_response();
@@ -217,10 +254,11 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Js
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
 
-    let (access_token, expires_in) = match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, sess_id) {
-        Ok(v) => v,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    };
+    let (access_token, expires_in) =
+        match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, sess_id) {
+            Ok(v) => v,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
 
     Json(TokenPair {
         access_token,
@@ -230,7 +268,10 @@ pub async fn login(State(st): State<AppState>, headers: HeaderMap, Json(req): Js
     .into_response()
 }
 
-pub async fn refresh(State(st): State<AppState>, Json(req): Json<RefreshRequest>) -> impl IntoResponse {
+pub async fn refresh(
+    State(st): State<AppState>,
+    Json(req): Json<RefreshRequest>,
+) -> impl IntoResponse {
     let token_hash = match security::refresh_token_hash(&st.cfg, &req.refresh_token) {
         Ok(h) => h,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
@@ -269,10 +310,12 @@ pub async fn refresh(State(st): State<AppState>, Json(req): Json<RefreshRequest>
             .execute(&mut *tx)
             .await;
 
-        let _ = sqlx::query("update identity.sessions set revoked_at = coalesce(revoked_at, now()) where id = $1")
-            .bind(session_id)
-            .execute(&mut *tx)
-            .await;
+        let _ = sqlx::query(
+            "update identity.sessions set revoked_at = coalesce(revoked_at, now()) where id = $1",
+        )
+        .bind(session_id)
+        .execute(&mut *tx)
+        .await;
 
         let _ = sqlx::query("update identity.refresh_tokens set revoked_at = coalesce(revoked_at, now()) where session_id = $1")
             .bind(session_id)
@@ -314,10 +357,11 @@ pub async fn refresh(State(st): State<AppState>, Json(req): Json<RefreshRequest>
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
 
-    let (access_token, expires_in) = match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, session_id) {
-        Ok(v) => v,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    };
+    let (access_token, expires_in) =
+        match security::sign_access_token(&st.cfg, &st.jwt.encoding, user_id, session_id) {
+            Ok(v) => v,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
 
     Json(TokenPair {
         access_token,
@@ -327,12 +371,18 @@ pub async fn refresh(State(st): State<AppState>, Json(req): Json<RefreshRequest>
     .into_response()
 }
 
-pub async fn logout(State(st): State<AppState>, user_id: Uuid, session_id: Uuid) -> impl IntoResponse {
-    let _ = sqlx::query("update identity.sessions set revoked_at = now() where id = $1 and user_id = $2")
-        .bind(session_id)
-        .bind(user_id)
-        .execute(&st.db)
-        .await;
+pub async fn logout(
+    State(st): State<AppState>,
+    user_id: Uuid,
+    session_id: Uuid,
+) -> impl IntoResponse {
+    let _ = sqlx::query(
+        "update identity.sessions set revoked_at = now() where id = $1 and user_id = $2",
+    )
+    .bind(session_id)
+    .bind(user_id)
+    .execute(&st.db)
+    .await;
 
     let _ = sqlx::query("update identity.refresh_tokens set revoked_at = now() where session_id = $1 and user_id = $2")
         .bind(session_id)

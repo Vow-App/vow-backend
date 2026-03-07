@@ -1,7 +1,10 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rsa::{pkcs8::DecodePrivateKey, traits::PublicKeyParts, RsaPrivateKey, RsaPublicKey};
 
-use crate::{config::IdentityConfig, models::{Jwk, Jwks}};
+use crate::{
+    config::IdentityConfig,
+    models::{Jwk, Jwks},
+};
 
 #[derive(Clone)]
 pub struct JwtKeys {

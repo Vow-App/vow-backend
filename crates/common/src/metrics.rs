@@ -7,7 +7,8 @@ pub struct Metrics {
 
 impl Metrics {
     pub fn new(service_name: &str) -> Self {
-        let registry = Registry::new_custom(Some(service_name.to_string()), None).unwrap_or_else(|_| Registry::new());
+        let registry = Registry::new_custom(Some(service_name.to_string()), None)
+            .unwrap_or_else(|_| Registry::new());
         Self { registry }
     }
 

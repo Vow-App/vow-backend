@@ -28,9 +28,12 @@ impl ServiceConfig {
             .parse()?;
 
         let database_url = std::env::var("DATABASE_URL").unwrap_or_default();
-        let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".to_string());
+        let redis_url =
+            std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".to_string());
 
-        let otel_exporter_url = std::env::var("OTEL_EXPORTER_URL").ok().filter(|s| !s.is_empty());
+        let otel_exporter_url = std::env::var("OTEL_EXPORTER_URL")
+            .ok()
+            .filter(|s| !s.is_empty());
         let rust_log = std::env::var("RUST_LOG").ok().filter(|s| !s.is_empty());
 
         let cfg = Self {

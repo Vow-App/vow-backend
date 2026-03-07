@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM rust:1.77 as builder
+FROM rustlang/rust:nightly as builder
 WORKDIR /app
 COPY Cargo.toml Cargo.toml
 COPY crates crates

@@ -53,6 +53,8 @@ tower = "0.5"
 tower-http = { version = "0.5", features = ["trace", "request-id", "cors"] }
 utoipa = { version = "4", features = ["axum_extras", "uuid", "chrono"] }
 utoipa-swagger-ui = { version = "6", features = ["axum"] }
+rust_decimal = "1.32"
+md5 = "0.7"
 
 [profile.release]
 strip = true

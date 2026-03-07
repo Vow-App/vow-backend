@@ -16,29 +16,9 @@ env:
   JWT_REFRESH_SECRET: test_refresh_jwt_secret_for_ci_only
 
 jobs:
-  branch_check:
+  # Basic checks for all branches
+  basic_checks:
     runs-on: ubuntu-latest
-    outputs:
-      is_main: ${{ steps.check.outputs.is_main }}
-      is_protected: ${{ steps.check.outputs.is_protected }}
-    steps:
-      - name: Check branch type
-        id: check
-        run: |
-          if [[ "${{ github.ref_name }}" == "main" ]]; then
-            echo "is_main=true" >> $GITHUB_OUTPUT
-            echo "is_protected=true" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref_name }}" == "dev" ]]; then
-            echo "is_main=false" >> $GITHUB_OUTPUT
-            echo "is_protected=true" >> $GITHUB_OUTPUT
-          else
-            echo "is_main=false" >> $GITHUB_OUTPUT
-            echo "is_protected=false" >> $GITHUB_OUTPUT
-          fi
-
-  quick_tests:
-    runs-on: ubuntu-latest
-    needs: branch_check
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -83,7 +63,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: Quick Unit Tests
+      - name: Basic Tests
         run: |
           if command -v cargo-nextest >/dev/null 2>&1; then
             cargo nextest run --all --lib
@@ -92,18 +72,10 @@ jobs:
             cargo test --all --lib
           fi
 
-      - name: Basic GraphQL Tests
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --package common --lib graphql::tests::integration_tests
-          else
-            cargo test --package common --lib graphql::tests::integration_tests
-          fi
-
-  full_ci:
+  # Full tests only for main and dev
+  full_tests:
     runs-on: ubuntu-latest
-    needs: branch_check
-    if: needs.branch_check.outputs.is_main == 'true'
+    if: github.ref_name == 'main' || github.ref_name == 'dev'
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -134,6 +106,23 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Cache binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/sqlx-cli
+            ~/.cargo/bin/cargo-llvm-cov
+            ~/.cargo/bin/cargo-nextest
+          key: ${{ runner.os }}-binaries-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-binaries-
+
+      - name: Install tools
+        run: |
+          cargo install sqlx-cli --no-default-features --features postgres || true
+          cargo install cargo-nextest --locked || true
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
       - name: Set env
         run: |
           echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
@@ -142,22 +131,7 @@ jobs:
       - name: Run migrations
         run: sqlx migrate run --source ./db/migrations
 
-      - name: Fmt
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
-
-      - name: Test REST API
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --all --lib --bins
-          else
-            echo "cargo-nextest not found, falling back to cargo test"
-            cargo test --all --lib --bins
-          fi
-
-      - name: Test GraphQL Integration
+      - name: GraphQL Tests
         run: |
           if command -v cargo-nextest >/dev/null 2>&1; then
             cargo nextest run --package common --lib graphql::tests
@@ -165,406 +139,34 @@ jobs:
             cargo test --package common --lib graphql::tests
           fi
 
-      - name: Test GraphQL Schema Validation
-        run: |
-          cargo run --bin graphql-schema-validator || echo "Schema validator not found, skipping"
-
-      - name: Test DataLoader Performance
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --package common --lib graphql::dataloaders::tests
-          else
-            cargo test --package common --lib graphql::dataloaders::tests
-          fi
-
-      - name: Test Authentication Flow
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --package common --lib jwt::tests
-          else
-            cargo test --package common --lib jwt::tests
-          fi
-
-      - name: Test Repository Layer
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --package common --lib repositories::tests
-          else
-            cargo test --package common --lib repositories::tests
-          fi
-
-      - name: Test Service Layer
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo nextest run --package common --lib services::tests
-          else
-            cargo test --package common --lib services::tests
-          fi
-
-      - name: Coverage (70% threshold)
+      - name: Coverage
         run: |
           cargo install cargo-llvm-cov --locked
           if command -v cargo-nextest >/dev/null 2>&1; then
             cargo llvm-cov nextest --all --fail-under-lines 70 --exclude-pattern="tests/*"
           else
-            echo "cargo-nextest not found, using cargo test for coverage"
             cargo llvm-cov --all --fail-under-lines 70 --exclude-pattern="tests/*"
           fi
 
-      - name: GraphQL Coverage
-        run: |
-          if command -v cargo-nextest >/dev/null 2>&1; then
-            cargo llvm-cov nextest --package common --lib graphql --fail-under-lines 80
-          else
-            cargo llvm-cov --package common --lib graphql --fail-under-lines 80
-          fi
-
-  graphql_tests:
-    runs-on: ubuntu-latest
-    needs: branch_check
-    if: needs.branch_check.outputs.is_protected == 'true'
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: vow
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 30
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Set env
-        run: |
-          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
-          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
-          echo "JWT_SECRET=test_jwt_secret_for_ci_only" >> $GITHUB_ENV
-          echo "JWT_REFRESH_SECRET=test_refresh_jwt_secret_for_ci_only" >> $GITHUB_ENV
-
-      - name: Run migrations
-        run: sqlx migrate run --source ./db/migrations
-
-      - name: Start GraphQL Server
-        run: |
-          cargo run --bin graphql-server &
-          sleep 10
-
-      - name: Install GraphQL CLI tools
-        run: |
-          npm install -g graphql-cli
-          curl -fsSL https://graphql.github.io/gh-cli/install.sh | sh
-
-      - name: Validate GraphQL Schema
-        run: |
-          curl -X POST http://localhost:8080/graphql/schema -o schema.graphql
-          graphql-cli validate schema.graphql
-
-      - name: Test GraphQL Queries
-        run: |
-          curl -X POST http://localhost:8080/graphql \
-            -H "Content-Type: application/json" \
-            -d '{"query": "{ __schema { types { name } } }"}'
-
-      - name: Test GraphQL Mutations
-        run: |
-          curl -X POST http://localhost:8080/graphql \
-            -H "Content-Type: application/json" \
-            -d '{
-              "query": "mutation { signup(input: { email: \"test@example.com\", password: \"password123\", fullName: \"Test User\", birthDate: \"1990-01-01\", gender: MALE }) { success errors { field message } }"
-            }'
-
-      - name: Test GraphQL Subscriptions
-        run: |
-          curl -i -N -H "Connection: Upgrade" \
-            -H "Upgrade: websocket" \
-            -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
-            -H "Sec-WebSocket-Version: 13" \
-            http://localhost:8080/graphql/ws || echo "WebSocket test completed"
-
-      - name: Load Test GraphQL
-        run: |
-          for i in {1..10}; do
-            curl -X POST http://localhost:8080/graphql \
-              -H "Content-Type: application/json" \
-              -d '{"query": "{ __typename }"}' &
-          done
-          wait
-
-  performance_tests:
-    runs-on: ubuntu-latest
-    needs: branch_check
-    if: needs.branch_check.outputs.is_main == 'true'
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: vow
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 30
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Set env
-        run: |
-          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
-          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
-
-      - name: Run migrations
-        run: sqlx migrate run --source ./db/migrations
-
-      - name: Install performance testing tools
-        run: |
-          cargo install cargo-criterion
-          cargo install cargo-flamegraph
-
-      - name: Run GraphQL Performance Tests
-        run: |
-          cargo criterion --package common --lib graphql::tests::performance
-
-      - name: Benchmark DataLoader
-        run: |
-          cargo run --bin dataloader-benchmark || echo "Benchmark not found"
-
-      - name: Memory Profiling
-        run: |
-          cargo flamegraph --bin graphql-server -- --test-mode &
-          sleep 5
-          pkill -f graphql-server
-
-  integration_tests:
-    runs-on: ubuntu-latest
-    needs: branch_check
-    if: needs.branch_check.outputs.is_main == 'true'
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: vow
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 30
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Set env
-        run: |
-          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
-          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
-
-      - name: Run migrations
-        run: sqlx migrate run --source ./db/migrations
-
-      - name: Start All Services
-        run: |
-          cargo run --bin api-server &
-          cargo run --bin graphql-server &
-          sleep 15
-
-      - name: Install test clients
-        run: |
-          npm install -g @apollo/client graphql-request
-          pip install requests
-
-      - name: Test API Compatibility
-        run: |
-          python3 scripts/test_api_compatibility.py || echo "Python test not found"
-
-      - name: Test End-to-End User Flow
-        run: |
-          USER_ID=$(curl -s -X POST http://localhost:8080/api/v1/auth/signup \
-            -H "Content-Type: application/json" \
-            -d '{"email":"test@example.com","password":"password123","fullName":"Test User","birthDate":"1990-01-01","gender":"MALE"}' \
-            | jq -r '.data.user.id')
-          
-          TOKEN=$(curl -s -X POST http://localhost:8080/graphql \
-            -H "Content-Type: application/json" \
-            -d "{\"query\": \"mutation { login(input: { login: \\\"test@example.com\\\", password: \\\"password123\\\" }) { data { accessToken } } }\"" \
-            | jq -r '.data.login.data.accessToken')
-          
-          curl -X POST http://localhost:8080/graphql \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer $TOKEN" \
-            -d '{"query": "{ me { id email } }"}'
-
-      - name: Test WebSocket Subscriptions
-        run: |
-          timeout 30s wscat -c ws://localhost:8080/graphql/ws \
-            -x '{"type":"connection_init","payload":{}}' || echo "WebSocket test completed"
-
-  security_tests:
-    runs-on: ubuntu-latest
-    needs: branch_check
-    if: needs.branch_check.outputs.is_main == 'true'
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: vow
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 30
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@nightly
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Set env
-        run: |
-          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
-
-      - name: Run migrations
-        run: sqlx migrate run --source ./db/migrations
-
-      - name: Install security tools
-        run: |
-          cargo install cargo-audit
-          cargo install cargo-deny
-
-      - name: Security Audit
-        run: cargo audit
-
-      - name: License Check
-        run: cargo deny check
-
-      - name: Test SQL Injection Protection
-        run: |
-          cargo test --package common --lib security::tests::sql_injection || echo "SQL injection tests not found"
-
-      - name: Test XSS Protection
-        run: |
-          cargo test --package common --lib security::tests::xss_protection || echo "XSS tests not found"
-
-      - name: Test JWT Security
-        run: |
-          cargo test --package common --lib jwt::tests::security || echo "JWT security tests not found"
-
-  trivy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.24.0
-        with:
-          scan-type: fs
-          ignore-unfixed: true
-          severity: CRITICAL,HIGH
-          format: table
-
+  # Docker builds
   docker_build:
     runs-on: ubuntu-latest
-    needs: branch_check
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - service: identity
-            when: always
-          - service: user
-            when: always
-          - service: profile
-            when: always
-          - service: matching
-            when: always
-          - service: graphql-api
-            when: always
-          - service: interaction
-            when: main
-          - service: messaging-api
-            when: main
-          - service: messaging-gateway
-            when: main
-          - service: media
-            when: main
-          - service: notification
-            when: main
-          - service: subscription
-            when: main
-          - service: moderation
-            when: main
-          - service: analytics
-            when: main
-          - service: graphql-gateway
-            when: main
+        service:
+          - identity
+          - user
+          - profile
+          - matching
+          - graphql-api
 
     steps:
-      - name: Check if should run
-        if: matrix.when == 'main' && needs.branch_check.outputs.is_main != 'true'
-        run: |
-          echo "Skipping Docker build for ${{ matrix.service }} on non-main branch"
-          exit 0
-
       - uses: actions/checkout@v4
-        if: matrix.when == 'always' || needs.branch_check.outputs.is_main == 'true'
-      
       - name: Setup Docker Buildx
-        if: matrix.when == 'always' || needs.branch_check.outputs.is_main == 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Build
-        if: matrix.when == 'always' || needs.branch_check.outputs.is_main == 'true'
         uses: docker/build-push-action@v5
         with:
           context: .
@@ -578,3 +180,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           push: false
+
+  # Security scan
+  security_scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: table

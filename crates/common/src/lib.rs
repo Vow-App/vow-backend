@@ -11,4 +11,5 @@ pub mod observability;
 pub mod repositories;
 pub mod routing;
 pub mod services;
+pub mod graphql;
 pub mod redis;

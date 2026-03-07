@@ -40,10 +40,166 @@ wheels/
 .installed.cfg
 *.egg
 
+# GraphQL
+*.graphql
+*.gql
+schema.graphql
+graphql-schema.json
+introspection.json
+apollo.config.js
+.graphqlconfig
+
+# Node.js / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.eslintcache
+.stylelintcache
+.nyc_output
+coverage/
+*.tsbuildinfo
+
+# Test artifacts
+test-results/
+performance-reports/
+coverage-reports/
+benchmark-results/
+flamegraph.svg
+criterion-report/
+
+# GraphQL tools
+.graphqlrc
+.graphqlrc.json
+.graphqlrc.yaml
+.graphqlrc.yml
+
+# Apollo Client
+apollo-cache/
+apollo-client-config.json
+
+# GraphQL CodeGen
+generated/
+*.generated.ts
+*.generated.js
+*.generated.d.ts
+
+# Performance profiling
+perf.data
+*.prof
+*.svg
+flamegraph/
+
+# Load testing
+k6-results/
+artillery-reports/
+load-test-results/
+
+# Security scanning
+security-reports/
+trivy-reports/
+audit-results/
+
+# CI/CD artifacts
+.github/workflows/temp/
+ci-artifacts/
+build-cache/
+
 # IDE
 *.swp
 *.swo
 *~
+.vscode/settings.json
+.idea/workspace.xml
 
 # OS
 Thumbs.db
+.DS_Store
+*.tmp
+*.temp
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+database/
+migrations/temp/
+
+# Redis dumps
+*.rdb
+redis-dump/
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+*.tmp
+*.temp
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Documentation build
+docs/build/
+site/
+public/
+
+# Monitoring and metrics
+metrics/
+prometheus-data/
+grafana-data/
+
+# WebSocket testing
+websocket-logs/
+subscription-logs/
+
+# Environment specific
+.env.local
+.env.development
+.env.test
+.env.staging
+.env.production
+
+# Secrets (should never be committed)
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+private-key.json
+jwt-secrets.json
+
+# GraphQL Playground
+playground-build/
+graphql-playground/
+
+# Cargo specific
+Cargo.lock.local
+Cargo.lock.bak
+
+# Rust analyzer
+.rust-analyzer/
+target/debug/
+target/release/
+
+# Test databases
+test-db/
+test-data/
+mock-data/
+
+# Performance benchmark data
+benchmarks/
+benchmark-data/
+criterion/
+
+# GraphQL federation
+federation-schema/
+supergraph-schema/
+
+# API documentation
+api-docs/
+openapi.json
+swagger.json

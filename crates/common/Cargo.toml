@@ -30,3 +30,12 @@ async-trait.workspace = true
 reqwest.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
+argon2.workspace = true
+rust_decimal.workspace = true
+geography.workspace = true
+md5.workspace = true
+# GraphQL dependencies
+async-graphql = "7.0.3"
+async-graphql-axum = "7.0.3"
+futures-util = "0.3"
+dataloader = "0.16"

@@ -3,7 +3,7 @@ FROM rust:1.77 as builder
 WORKDIR /app
 COPY Cargo.toml Cargo.toml
 COPY crates crates
-COPY services/messaging/api services/messaging/api
+COPY services services
 RUN cargo build -p messaging-api --release
 
 FROM debian:bookworm-slim

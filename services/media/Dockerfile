@@ -3,7 +3,7 @@ FROM rust:1.77 as builder
 WORKDIR /app
 COPY Cargo.toml Cargo.toml
 COPY crates crates
-COPY services/media services/media
+COPY services services
 RUN cargo build -p media --release
 
 FROM debian:bookworm-slim

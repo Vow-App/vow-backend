@@ -1,8 +1,14 @@
 pub mod config;
 pub mod db;
+pub mod domain;
+pub mod dto;
 pub mod errors;
 pub mod http;
 pub mod jwt;
 pub mod metrics;
+pub mod middleware;
 pub mod observability;
+pub mod repositories;
+pub mod routing;
+pub mod services;
 pub mod redis;

@@ -60,7 +60,9 @@ jobs:
         run: cargo install sqlx-cli --no-default-features --features postgres || true
 
       - name: Install cargo-nextest
-        run: cargo install cargo-nextest || true
+        run: |
+          cargo install cargo-nextest --locked || true
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
       - name: Set env
         run: |
@@ -77,12 +79,23 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Test
-        run: cargo nextest run --all
+        run: |
+          if command -v cargo-nextest >/dev/null 2>&1; then
+            cargo nextest run --all
+          else
+            echo "cargo-nextest not found, falling back to cargo test"
+            cargo test --all
+          fi
 
       - name: Coverage (70% threshold)
         run: |
-          cargo install cargo-llvm-cov --locked || true
-          cargo llvm-cov nextest --all --fail-under-lines 70
+          cargo install cargo-llvm-cov --locked
+          if command -v cargo-nextest >/dev/null 2>&1; then
+            cargo llvm-cov nextest --all --fail-under-lines 70
+          else
+            echo "cargo-nextest not found, using cargo test for coverage"
+            cargo llvm-cov --all --fail-under-lines 70
+          fi
 
   trivy:
     runs-on: ubuntu-latest

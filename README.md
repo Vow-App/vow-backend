@@ -1,50 +1,307 @@
-# Vow Backend (Mono-repo)
+# VOW Backend 🏆
 
-## Prerequisites
+> **VOW** - *Where Connections Begin*
 
-- Rust (stable)
-- Docker + Docker Compose
-- `sqlx-cli`:
+Un backend moderne et scalable pour une application de rencontre, construit avec Rust et une architecture de microservices. VOW offre une expérience de matching intelligente avec des fonctionnalités premium, de la modération avancée et des analytics complets.
 
-```bash
-cargo install sqlx-cli --no-default-features --features postgres
+## 🌟 Fonctionnalités principales
+
+### 🤝 Matching intelligent
+- **Algorithme de compatibilité** avancé basé sur les préférences et le comportement
+- **Suggestions personnalisées** en temps réel
+- **Super likes** et **boosts** pour augmenter la visibilité
+- **Filtres premium** pour les utilisateurs abonnés
+
+### 💬 Messagerie temps réel
+- **Chat instantané** avec WebSocket
+- **Messages texte, images et emojis**
+- **Indicateurs de saisie** et statut en ligne
+- **Modération automatique** du contenu
+
+### 🔒 Sécurité et confidentialité
+- **Authentification JWT** robuste
+- **Chiffrement end-to-end** des données sensibles
+- **Modération IA** pour la sécurité du contenu
+- **RGPD compliant** avec contrôle des données
+
+### 📊 Analytics et insights
+- **Métriques temps réel** sur l'engagement utilisateur
+- **A/B testing** pour l'optimisation produit
+- **Rapports business** complets
+- **Cohortes d'utilisateurs** pour l'analyse comportementale
+
+### 💳 Monétisation
+- **Abonnements premium** (Premium, Premium Plus)
+- **Intégration Stripe/PayPal**
+- **Gestion des paiements** et facturation automatique
+- **Analytics de revenus**
+
+## 🏗️ Architecture
+
+### Architecture de microservices
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Mobile/Web    │────│  API Gateway    │────│  Microservices  │
+│    Clients      │    │  (Traefik)      │    │                 │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                                        │
+                    ┌───────────────────────────────────┼───────────────────────────────────┐
+                    │                                   │                                   │
+            ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+            │  Identity    │                    │   Profile     │                    │   Matching    │
+            │  Service     │                    │   Service     │                    │   Service     │
+            └──────────────┘                    └──────────────┘                    └──────────────┘
+                    │                                   │                                   │
+            ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+            │ Interaction  │                    │    Media      │                    │ Notification │
+            │  Service     │                    │   Service     │                    │  Service     │
+            └──────────────┘                    └──────────────┘                    └──────────────┘
+                    │                                   │                                   │
+            ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+            │ Subscription │                    │ Moderation   │                    │  Analytics   │
+            │  Service     │                    │  Service     │                    │  Service     │
+            └──────────────┘                    └──────────────┘                    └──────────────┘
+                    │                                   │                                   │
+            ┌──────────────┐                    ┌──────────────┐                    ┌──────────────┐
+            │ Messaging    │                    │ Messaging    │                    │     User      │
+            │    API       │                    │  Gateway     │                    │   Service     │
+            └──────────────┘                    └──────────────┘                    └──────────────┘
 ```
 
-## Commands
+### Technologies utilisées
 
-- `make dev`
-- `make migrate`
-- `make test`
+#### Backend
+- **Rust** - Langage de programmation principal
+- **Axum** - Framework web asynchrone
+- **Tokio** - Runtime asynchrone
+- **SQLx** - ORM pour PostgreSQL
+- **Redis** - Cache et stockage de sessions
 
-## Local services
+#### Base de données
+- **PostgreSQL** - Base de données principale
+- **PostGIS** - Extension pour les données géographiques
+- **Redis** - Cache et files d'attente
 
-- Identity: `http://localhost:8080`
-- User: `http://localhost:8081`
-- Profile: `http://localhost:8082`
-- Matching: `http://localhost:8083`
-- Interaction: `http://localhost:8084`
-- Messaging API: `http://localhost:8085`
-- Messaging Gateway: `http://localhost:8086`
-- Media: `http://localhost:8087`
-- Notification: `http://localhost:8088`
-- Subscription: `http://localhost:8089`
-- Moderation: `http://localhost:8090`
-- Analytics: `http://localhost:8091`
+#### Observabilité
+- **OpenTelemetry** - Collecte de métriques et traces
+- **Prometheus** - Stockage et interrogation des métriques
+- **Grafana** - Tableaux de bord et visualisations
+- **Jaeger** - Traçage distribué
 
-Infra:
+#### Infrastructure
+- **Docker** - Conteneurisation
+- **Kubernetes** - Orchestration (en production)
+- **Traefik** - Reverse proxy et load balancing
+- **MinIO** - Stockage objet compatible S3
 
-- Postgres: `localhost:5432`
-- Redis: `localhost:6379`
-- MinIO: `http://localhost:9000` (console `http://localhost:9001`)
-- Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3000`
+## 🚀 Démarrage rapide
 
-## Environment
+### Prérequis
 
-See `.env.example`.
+- **Rust** (version stable) : `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+- **Docker & Docker Compose** : [Installation](https://docs.docker.com/get-docker/)
+- **sqlx-cli** : `cargo install sqlx-cli --no-default-features --features postgres`
 
-## Supabase access model
+### Installation
 
-- Backend services connect to Postgres using the Supabase **service_role** connection string.
-- Clients never access Supabase directly.
-- Services validate client requests via JWTs issued by the Identity service (JWKS).
+1. **Cloner le repository**
+   ```bash
+   git clone https://github.com/your-org/vow-backend.git
+   cd vow-backend
+   ```
+
+2. **Configuration de l'environnement**
+   ```bash
+   cp .env.example .env
+   # Éditer .env avec vos valeurs
+   ```
+
+3. **Démarrer l'infrastructure**
+   ```bash
+   make dev
+   # ou
+   docker-compose up -d postgres redis minio prometheus grafana
+   ```
+
+4. **Migration de la base de données**
+   ```bash
+   make migrate
+   ```
+
+5. **Lancer les services**
+   ```bash
+   # Tous les services
+   cargo run --all
+
+   # Ou service individuel
+   cargo run -p identity
+   ```
+
+### Tests
+
+```bash
+# Tests unitaires
+make test
+
+# Tests d'intégration
+cargo test --features integration
+
+# Tests de charge (nécessite k6)
+make load-test
+```
+
+## 📋 Services et ports
+
+### Services applicatifs
+| Service | Port | Description |
+|---------|------|-------------|
+| **Identity** | `8080` | Authentification et sessions |
+| **User** | `8081` | Gestion utilisateurs de base |
+| **Profile** | `8082` | Profils et préférences |
+| **Matching** | `8083` | Algorithme de matching |
+| **Interaction** | `8084` | Likes, passes, blocages |
+| **Messaging API** | `8085` | API REST messagerie |
+| **Messaging Gateway** | `8086` | WebSocket temps réel |
+| **Media** | `8087` | Upload et gestion médias |
+| **Notification** | `8088` | Emails, push, SMS |
+| **Subscription** | `8089` | Abonnements et paiements |
+| **Moderation** | `8090` | Modération et sécurité |
+| **Analytics** | `8091` | Collecte et analyse données |
+
+### Infrastructure
+| Service | Port | Description |
+|---------|------|-------------|
+| **PostgreSQL** | `5432` | Base de données principale |
+| **Redis** | `6379` | Cache et sessions |
+| **MinIO** | `9000` | Stockage objet (console: `9001`) |
+| **Prometheus** | `9090` | Métriques |
+| **Grafana** | `3000` | Tableaux de bord |
+
+## 🔧 Développement
+
+### Structure du projet
+```
+vow-backend/
+├── services/           # Microservices
+│   ├── identity/       # Service d'authentification
+│   ├── user/           # Service utilisateur
+│   ├── profile/        # Gestion des profils
+│   ├── matching/       # Algorithme de matching
+│   ├── interaction/    # Interactions sociales
+│   ├── messaging/      # Messagerie (api + gateway)
+│   ├── media/          # Gestion des médias
+│   ├── notification/   # Notifications
+│   ├── subscription/   # Abonnements
+│   ├── moderation/     # Modération
+│   └── analytics/      # Analytics
+├── crates/             # Bibliothèques partagées
+│   └── common/         # Utilitaires communs
+├── db/                 # Schéma et migrations
+│   ├── migrations/     # Migrations SQL
+│   └── create-data.sql # Données de test
+├── observability/      # Configuration monitoring
+├── scripts/            # Scripts utilitaires
+├── docker-compose.yml  # Infrastructure locale
+├── Cargo.toml          # Configuration workspace
+└── Makefile            # Commandes de build
+```
+
+### Commandes Make utiles
+
+```bash
+make dev          # Démarrer toute l'infrastructure
+make migrate      # Appliquer les migrations DB
+make test         # Lancer tous les tests
+make clean        # Nettoyer les builds
+make docker-build # Builder toutes les images Docker
+make docker-push  # Pousser les images vers le registry
+```
+
+### Variables d'environnement
+
+Créer un fichier `.env` basé sur `.env.example` :
+
+```bash
+# Base de données
+DATABASE_URL=postgresql://postgres:password@localhost:5432/vow
+
+# Redis
+REDIS_URL=redis://localhost:6379
+
+# JWT
+JWT_PRIVATE_KEY=your-private-key-here
+JWT_ISSUER=vow-backend
+JWT_AUDIENCE=vow-app
+
+# Services externes
+SMTP_HOST=smtp.gmail.com
+STRIPE_SECRET_KEY=sk_test_...
+```
+
+## 🚢 Déploiement
+
+### Environnements
+
+- **Local** : Développement avec Docker Compose
+- **Staging** : Déploiement Kubernetes sur cluster de test
+- **Production** : Déploiement Kubernetes haute disponibilité
+
+### CI/CD
+
+Le projet utilise GitHub Actions pour :
+- **Tests automatiques** sur chaque PR
+- **Build des images Docker**
+- **Déploiement automatique** sur staging/production
+- **Vérifications de sécurité** avec Trivy
+
+### Monitoring
+
+- **Métriques** : Latence, throughput, taux d'erreur
+- **Logs** : Centralisés avec Loki
+- **Alertes** : Slack pour les incidents critiques
+- **Tracing** : Jaeger pour le debugging
+
+## 🤝 Contribution
+
+### Processus de développement
+
+1. **Fork** le repository
+2. **Créer une branche** : `git checkout -b feature/nouvelle-fonctionnalite`
+3. **Commiter** : `git commit -m 'Ajout nouvelle fonctionnalité'`
+4. **Push** : `git push origin feature/nouvelle-fonctionnalite`
+5. **Créer une PR** avec description détaillée
+
+### Standards de code
+
+- **Rust** : Suivre les [conventions Rust](https://rust-lang.github.io/api-guidelines/)
+- **Commits** : Messages clairs et descriptifs
+- **Tests** : Couverture minimum de 70%
+- **Documentation** : README pour chaque service
+
+### Code review
+
+- Au moins **2 approbations** requises
+- **Tests passent** sur CI
+- **Linting** sans warnings
+- **Documentation** à jour
+
+## 📚 Documentation
+
+- **[Architecture détaillée](docs/architecture.md)** - Vue d'ensemble technique
+- **[API Documentation](docs/api.md)** - Spécifications des endpoints
+- **[Déploiement](docs/deployment.md)** - Guides de déploiement
+- **[Sécurité](docs/security.md)** - Politiques et bonnes pratiques
+
+## 📄 Licence
+
+Ce projet est sous licence **MIT**. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
+
+## 🙏 Remerciements
+
+- **Rust Community** pour un écosystème incroyable
+- **Open source contributors** pour les outils utilisés
+- **Notre équipe** pour le travail acharné
+
+---
+
+**VOW** - *Connecting hearts, one match at a time* 💕

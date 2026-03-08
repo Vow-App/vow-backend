@@ -32,3 +32,27 @@ pub async fn get_media_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Medi
     .fetch_all(pool)
     .await
 }
+
+pub async fn create_media(
+    pool: &PgPool,
+    user_id: Uuid,
+    url: &str,
+    type_: crate::domain::MediaType,
+    blur_rate: f64,
+    position: i32,
+) -> Result<Media, sqlx::Error> {
+    sqlx::query_as::<_, Media>(
+        r#"
+        INSERT INTO vow.media (user_id, url, type, blur_rate, position)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id, user_id, url, type, is_validated, blur_rate, position, created_at, updated_at
+        "#,
+    )
+    .bind(user_id)
+    .bind(url)
+    .bind(type_)
+    .bind(blur_rate)
+    .bind(position)
+    .fetch_one(pool)
+    .await
+}

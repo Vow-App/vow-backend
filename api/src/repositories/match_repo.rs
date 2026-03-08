@@ -65,3 +65,23 @@ pub async fn get_matches_for_user(
     };
     Ok(rows)
 }
+
+pub async fn create_match(
+    pool: &PgPool,
+    user_one_id: Uuid,
+    user_two_id: Uuid,
+    match_score: f64,
+) -> Result<Match, sqlx::Error> {
+    sqlx::query_as::<_, Match>(
+        r#"
+        INSERT INTO vow.matches (user_one_id, user_two_id, match_score)
+        VALUES ($1, $2, $3)
+        RETURNING *
+        "#,
+    )
+    .bind(user_one_id)
+    .bind(user_two_id)
+    .bind(match_score)
+    .fetch_one(pool)
+    .await
+}

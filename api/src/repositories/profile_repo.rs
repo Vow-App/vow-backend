@@ -44,3 +44,38 @@ pub async fn get_discovery_filters(pool: &PgPool, user_id: Uuid) -> Result<Optio
         .fetch_optional(pool)
         .await
 }
+
+pub async fn upsert_profile(pool: &PgPool, profile: &Profile) -> Result<Profile, sqlx::Error> {
+    sqlx::query_as::<_, Profile>(
+        r#"
+        INSERT INTO vow.profiles (user_id, full_name, bio, birth_date, gender, city, country, pronoun, height, fun_fact, job_title, company, school, education_level, spoken_languages, interests)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        ON CONFLICT (user_id) DO UPDATE SET
+          full_name = EXCLUDED.full_name, bio = EXCLUDED.bio, birth_date = EXCLUDED.birth_date,
+          gender = EXCLUDED.gender, city = EXCLUDED.city, country = EXCLUDED.country,
+          pronoun = EXCLUDED.pronoun, height = EXCLUDED.height, fun_fact = EXCLUDED.fun_fact,
+          job_title = EXCLUDED.job_title, company = EXCLUDED.company, school = EXCLUDED.school,
+          education_level = EXCLUDED.education_level, spoken_languages = EXCLUDED.spoken_languages,
+          interests = EXCLUDED.interests
+        RETURNING *
+        "#,
+    )
+    .bind(profile.user_id)
+    .bind(&profile.full_name)
+    .bind(&profile.bio)
+    .bind(profile.birth_date)
+    .bind(profile.gender)
+    .bind(&profile.city)
+    .bind(&profile.country)
+    .bind(profile.pronoun.as_ref())
+    .bind(profile.height)
+    .bind(profile.fun_fact.as_ref())
+    .bind(&profile.job_title)
+    .bind(&profile.company)
+    .bind(&profile.school)
+    .bind(profile.education_level)
+    .bind(profile.spoken_languages.as_ref())
+    .bind(profile.interests.as_ref())
+    .fetch_one(pool)
+    .await
+}

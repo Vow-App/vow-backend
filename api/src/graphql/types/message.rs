@@ -1,12 +1,14 @@
-//! GraphQL Message type — every column from vow.messages.
+//! GraphQL Message and MessageReaction types — vow.messages, vow.message_reactions.
 
 use async_graphql::*;
 use uuid::Uuid;
 use chrono::{DateTime, Utc};
 
-use crate::domain::Message as DomainMessage;
+use crate::domain::{Message as DomainMessage, MessageReaction as DomainMessageReaction};
+use crate::graphql::context::GraphQLContext;
 
 #[derive(SimpleObject)]
+#[graphql(complex)]
 pub struct Message {
     pub id: Uuid,
     pub match_id: Uuid,
@@ -21,6 +23,29 @@ pub struct Message {
     pub delivered_at: Option<DateTime<Utc>>,
     pub read_at: Option<DateTime<Utc>>,
     pub edited_at: Option<DateTime<Utc>>,
+}
+
+#[ComplexObject]
+impl Message {
+    /// Reactions on this message.
+    async fn reactions(&self, ctx: &Context<'_>) -> Result<Vec<MessageReaction>> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let list = gctx
+            .services
+            .message
+            .get_reactions_for_message(self.id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(list.into_iter().map(MessageReaction::from).collect())
+    }
+}
+
+#[derive(SimpleObject)]
+pub struct MessageReaction {
+    pub message_id: Uuid,
+    pub user_id: Uuid,
+    pub emoji: String,
+    pub created_at: DateTime<Utc>,
 }
 
 impl From<DomainMessage> for Message {
@@ -39,6 +64,17 @@ impl From<DomainMessage> for Message {
             delivered_at: m.delivered_at,
             read_at: m.read_at,
             edited_at: m.edited_at,
+        }
+    }
+}
+
+impl From<DomainMessageReaction> for MessageReaction {
+    fn from(r: DomainMessageReaction) -> Self {
+        MessageReaction {
+            message_id: r.message_id,
+            user_id: r.user_id,
+            emoji: r.emoji,
+            created_at: r.created_at,
         }
     }
 }

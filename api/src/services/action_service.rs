@@ -17,6 +17,12 @@ impl ActionService {
         Self { pool }
     }
 
+    pub async fn get_action(&self, id: Uuid) -> Result<Option<Action>, AppError> {
+        action_repo::get_action_by_id(&self.pool, id)
+            .await
+            .map_err(Into::into)
+    }
+
     pub async fn create_action(
         &self,
         actor_id: Uuid,

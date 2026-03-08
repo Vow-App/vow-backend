@@ -67,3 +67,61 @@ pub async fn get_reactions_for_message(pool: &PgPool, message_id: Uuid) -> Resul
         .fetch_all(pool)
         .await
 }
+
+pub async fn create_message(
+    pool: &PgPool,
+    match_id: Uuid,
+    sender_id: Uuid,
+    parent_message_id: Option<Uuid>,
+    content_type: Option<crate::domain::ContentType>,
+    body: Option<&str>,
+    metadata: Option<&serde_json::Value>,
+) -> Result<Message, sqlx::Error> {
+    sqlx::query_as::<_, Message>(
+        r#"
+        INSERT INTO vow.messages (match_id, sender_id, parent_message_id, content_type, body, metadata)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING *
+        "#,
+    )
+    .bind(match_id)
+    .bind(sender_id)
+    .bind(parent_message_id)
+    .bind(content_type)
+    .bind(body)
+    .bind(metadata)
+    .fetch_one(pool)
+    .await
+}
+
+pub async fn update_message(
+    pool: &PgPool,
+    message_id: Uuid,
+    body: &str,
+    edit_history: &serde_json::Value,
+) -> Result<Message, sqlx::Error> {
+    sqlx::query_as::<_, Message>(
+        "UPDATE vow.messages SET body = $1, is_edited = true, edit_history = $2, edited_at = now() WHERE id = $3 RETURNING *",
+    )
+    .bind(body)
+    .bind(edit_history)
+    .bind(message_id)
+    .fetch_one(pool)
+    .await
+}
+
+pub async fn add_reaction(
+    pool: &PgPool,
+    message_id: Uuid,
+    user_id: Uuid,
+    emoji: &str,
+) -> Result<MessageReaction, sqlx::Error> {
+    sqlx::query_as::<_, MessageReaction>(
+        "INSERT INTO vow.message_reactions (message_id, user_id, emoji) VALUES ($1, $2, $3) RETURNING *",
+    )
+    .bind(message_id)
+    .bind(user_id)
+    .bind(emoji)
+    .fetch_one(pool)
+    .await
+}

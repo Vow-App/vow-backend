@@ -28,4 +28,10 @@ impl ProfileService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn upsert_profile(&self, profile: Profile) -> Result<Profile, AppError> {
+        profile_repo::upsert_profile(&self.pool, &profile)
+            .await
+            .map_err(Into::into)
+    }
 }

@@ -23,6 +23,12 @@ impl SubscriptionService {
             .map_err(Into::into)
     }
 
+    pub async fn get_subscriptions(&self, ids: &[Uuid]) -> Result<Vec<Subscription>, AppError> {
+        subscription_repo::get_subscriptions_by_ids(&self.pool, ids)
+            .await
+            .map_err(Into::into)
+    }
+
     pub async fn get_active_for_user(&self, user_id: Uuid) -> Result<Option<Subscription>, AppError> {
         subscription_repo::get_active_by_user_id(&self.pool, user_id)
             .await

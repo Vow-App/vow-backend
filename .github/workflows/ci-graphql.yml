@@ -1,0 +1,89 @@
+# GraphQL API: fmt, clippy, test, optional E2E. Run on PRs that touch api/ or db/create-data.sql.
+
+name: ci-graphql
+
+on:
+  push:
+    branches: [main, dev, feature/create-src]
+    paths:
+      - 'api/**'
+      - 'db/**'
+      - '.github/workflows/ci-graphql.yml'
+  pull_request:
+    paths:
+      - 'api/**'
+      - 'db/**'
+      - '.github/workflows/ci-graphql.yml'
+
+concurrency:
+  group: ci-graphql-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  graphql-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install sqlx-cli
+        run: cargo install sqlx-cli --no-default-features --features postgres || true
+
+      - name: Set env
+        run: |
+          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
+          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
+
+      - name: Run migrations
+        run: sqlx migrate run --source ./db/migrations
+
+      - name: Fmt
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+  trivy-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan (api)
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: fs
+          path: api
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: table

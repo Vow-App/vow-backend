@@ -54,7 +54,7 @@ tower = "0.5"
 tower-http = { version = "0.5", features = ["trace", "request-id", "cors"] }
 utoipa = { version = "4", features = ["axum_extras", "uuid", "chrono"] }
 utoipa-swagger-ui = { version = "6", features = ["axum"] }
-async-graphql = { version = "7", features = ["chrono", "uuid"] }
+async-graphql = { version = "7", features = ["chrono", "uuid", "dataloader"] }
 async-graphql-axum = "7"
 
 [profile.release]

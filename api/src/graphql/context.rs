@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::services::{
     UserService, ProfileService, MatchService, MessageService,
-    MediaService, ActionService, SubscriptionService,
+    MediaService, ActionService, SubscriptionService, SupportService,
 };
 
 /// Services container for resolvers. Resolvers must never run SQL; they call these only.
@@ -17,6 +17,7 @@ pub struct Services {
     pub media: MediaService,
     pub action: ActionService,
     pub subscription: SubscriptionService,
+    pub support: SupportService,
 }
 
 /// GraphQL context passed to every resolver.

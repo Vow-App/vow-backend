@@ -1,0 +1,108 @@
+# VOW GraphQL API
+
+GraphQL layer for VOW, aligned to `db/create-data.sql` (schema `vow`). Implemented with **async-graphql** and **Axum**.
+
+## Endpoints
+
+- **GET /graphql** — Simple playground (POST your query to `/graphql`)
+- **POST /graphql** — GraphQL queries and mutations
+
+## Schema and mapping
+
+- **Mapping doc:** [db/graphql-mapping.md](db/graphql-mapping.md) — tables, columns, enums, FKs, indexes.
+- **Validation:** [db/validate-report.md](db/validate-report.md) — DDL notes and alignment.
+
+## Example queries
+
+```graphql
+query GetUser($id: UUID!) {
+  user(id: $id) {
+    id
+    email
+    isVerified
+    accountStatus
+    createdAt
+  }
+}
+
+query GetProfile($userId: UUID!) {
+  profile(userId: $userId) {
+    userId
+    fullName
+    bio
+    birthDate
+    gender
+    city
+    country
+  }
+}
+
+query GetMatch($id: UUID!) {
+  match_(id: $id) {
+    id
+    userOneId
+    userTwoId
+    matchScore
+    createdAt
+  }
+}
+```
+
+## Example mutation
+
+```graphql
+mutation CreateAction($actorId: UUID!, $targetId: UUID!, $actionType: String!, $origin: String!) {
+  createAction(
+    actorId: $actorId
+    targetId: $targetId
+    actionType: $actionType
+    origin: $origin
+  ) {
+    id
+    actorId
+    targetId
+    actionType
+    origin
+    createdAt
+  }
+}
+```
+
+Variables (e.g. for `CreateAction`):
+
+- `actionType`: one of `like`, `pass`, `super_like`, `super_message`, `revert`, `delete`, `report`, `block`
+- `origin`: one of `swipe_deck`, `explore`, `top_picks`
+
+## Pagination
+
+Cursor-based pagination is supported in services (e.g. `get_matches_for_user`, `get_messages_for_match`) with `limit` and `cursor`. Expose them via GraphQL connections (e.g. `async_graphql::connection::Connection`) in query fields as needed.
+
+## Security
+
+- **Authentication:** GraphQL context includes `current_user_id: Option<Uuid>`. Validate JWT (e.g. via Identity service JWKS) and set it; mutations that require auth should return an error when `current_user_id` is `None` or does not match the actor.
+- **Authorization:** Resolvers call service methods only; enforce “current user can only act as themselves” and “blocked users” in services.
+- Do not use Supabase client-side keys; server uses service_role DB connection only.
+
+## Running locally
+
+1. Start infra: `docker-compose up -d postgres redis`
+2. Apply schema: `make migrate` or run migrations so schema `vow` exists.
+3. Set env and run API:
+   ```bash
+   export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow
+   cargo run -p api
+   ```
+4. Open http://localhost:3000/graphql and POST queries to http://localhost:3000/graphql.
+
+## Tests
+
+- Unit: `cargo test -p api`
+- Workspace: `cargo test --workspace`
+- Integration/E2E: use `scripts/e2e_graphql.sh` with docker-compose (see below).
+
+## Limits
+
+- Depth limit: 10
+- Complexity limit: 2000
+
+Configured in `api/src/graphql/schema.rs`.

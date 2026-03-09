@@ -1,0 +1,2 @@
+$kind: collection
+description: "Service Profile. Utilise {{profile_url}}. Port par défaut : 8082."

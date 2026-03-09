@@ -1,0 +1,2 @@
+$kind: collection
+description: "Service Notification. Utilise {{notification_url}}. Port par défaut : 8086."

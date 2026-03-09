@@ -1,0 +1,3 @@
+$kind: collection
+description: "Service Messaging API. Utilise {{messaging_api_url}}. Port par
+  défaut : 8085 (à différencier de Media en local)."

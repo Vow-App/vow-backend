@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{identity_url}}/metrics"
+method: GET
+order: 3000

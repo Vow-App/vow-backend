@@ -1,0 +1,9 @@
+$kind: collection
+description: "Service Identity : auth (signup, login, refresh, logout, sessions)
+  et JWKS. Utilise {{identity_url}}."
+auth:
+  - id: ""
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{auth_token}}"

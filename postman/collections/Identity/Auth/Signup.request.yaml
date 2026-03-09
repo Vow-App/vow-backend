@@ -1,0 +1,15 @@
+$kind: http-request
+description: "Créer un compte. Body : email, password, device_id (optionnel)."
+url: "{{identity_url}}/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "user@example.com",
+      "password": "secure-password",
+      "device_id": "optional-device-id"
+    }
+order: 1000

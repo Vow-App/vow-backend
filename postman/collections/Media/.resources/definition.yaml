@@ -1,0 +1,2 @@
+$kind: collection
+description: "Service Media. Utilise {{media_url}}. Port par défaut : 8085."

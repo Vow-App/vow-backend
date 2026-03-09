@@ -1,0 +1,5 @@
+$kind: http-request
+description: Déconnexion (nécessite Bearer token).
+url: "{{identity_url}}/auth/logout"
+method: POST
+order: 4000

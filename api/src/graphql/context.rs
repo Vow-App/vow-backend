@@ -1,0 +1,29 @@
+//! GraphQL context — request_id, trace_id, current_user_id, services.
+
+use uuid::Uuid;
+
+use crate::services::{
+    UserService, ProfileService, MatchService, MessageService,
+    MediaService, ActionService, SubscriptionService, SupportService,
+};
+
+/// Services container for resolvers. Resolvers must never run SQL; they call these only.
+#[derive(Clone)]
+pub struct Services {
+    pub user: UserService,
+    pub profile: ProfileService,
+    pub match_: MatchService,
+    pub message: MessageService,
+    pub media: MediaService,
+    pub action: ActionService,
+    pub subscription: SubscriptionService,
+    pub support: SupportService,
+}
+
+/// GraphQL context passed to every resolver.
+pub struct GraphQLContext {
+    pub request_id: String,
+    pub trace_id: String,
+    pub current_user_id: Option<Uuid>,
+    pub services: Services,
+}

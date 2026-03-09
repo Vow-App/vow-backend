@@ -1,0 +1,80 @@
+//! GraphQL Message and MessageReaction types — vow.messages, vow.message_reactions.
+
+use async_graphql::*;
+use uuid::Uuid;
+use chrono::{DateTime, Utc};
+
+use crate::domain::{Message as DomainMessage, MessageReaction as DomainMessageReaction};
+use crate::graphql::context::GraphQLContext;
+
+#[derive(SimpleObject)]
+#[graphql(complex)]
+pub struct Message {
+    pub id: Uuid,
+    pub match_id: Uuid,
+    pub sender_id: Uuid,
+    pub parent_message_id: Option<Uuid>,
+    pub metadata: Option<String>,
+    pub content_type: Option<String>,
+    pub body: Option<String>,
+    pub is_edited: bool,
+    pub edit_history: Option<String>,
+    pub sent_at: Option<DateTime<Utc>>,
+    pub delivered_at: Option<DateTime<Utc>>,
+    pub read_at: Option<DateTime<Utc>>,
+    pub edited_at: Option<DateTime<Utc>>,
+}
+
+#[ComplexObject]
+impl Message {
+    /// Reactions on this message.
+    async fn reactions(&self, ctx: &Context<'_>) -> Result<Vec<MessageReaction>> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let list = gctx
+            .services
+            .message
+            .get_reactions_for_message(self.id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(list.into_iter().map(MessageReaction::from).collect())
+    }
+}
+
+#[derive(SimpleObject)]
+pub struct MessageReaction {
+    pub message_id: Uuid,
+    pub user_id: Uuid,
+    pub emoji: String,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<DomainMessage> for Message {
+    fn from(m: DomainMessage) -> Self {
+        Message {
+            id: m.id,
+            match_id: m.match_id,
+            sender_id: m.sender_id,
+            parent_message_id: m.parent_message_id,
+            metadata: m.metadata.and_then(|v| serde_json::to_string(&v).ok()),
+            content_type: m.content_type.map(|c| format!("{:?}", c).to_lowercase()),
+            body: m.body,
+            is_edited: m.is_edited,
+            edit_history: m.edit_history.and_then(|v| serde_json::to_string(&v).ok()),
+            sent_at: m.sent_at,
+            delivered_at: m.delivered_at,
+            read_at: m.read_at,
+            edited_at: m.edited_at,
+        }
+    }
+}
+
+impl From<DomainMessageReaction> for MessageReaction {
+    fn from(r: DomainMessageReaction) -> Self {
+        MessageReaction {
+            message_id: r.message_id,
+            user_id: r.user_id,
+            emoji: r.emoji,
+            created_at: r.created_at,
+        }
+    }
+}

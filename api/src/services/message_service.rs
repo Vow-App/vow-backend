@@ -1,0 +1,109 @@
+//! Message service — get_message, list messages for match.
+
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::domain::Message;
+use crate::error::AppError;
+use crate::repositories::message_repo;
+
+#[derive(Clone)]
+pub struct MessageService {
+    pool: PgPool,
+}
+
+impl MessageService {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    pub async fn get_message(&self, id: Uuid) -> Result<Option<Message>, AppError> {
+        message_repo::get_message_by_id(&self.pool, id)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn get_messages(&self, ids: &[Uuid]) -> Result<Vec<Message>, AppError> {
+        message_repo::get_messages_by_ids(&self.pool, ids)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn get_messages_for_match(
+        &self,
+        match_id: Uuid,
+        limit: i64,
+        cursor: Option<Uuid>,
+    ) -> Result<Vec<Message>, AppError> {
+        message_repo::get_messages_for_match(&self.pool, match_id, limit, cursor)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn send_message(
+        &self,
+        match_id: Uuid,
+        sender_id: Uuid,
+        parent_message_id: Option<Uuid>,
+        content_type: Option<crate::domain::ContentType>,
+        body: Option<String>,
+        metadata: Option<serde_json::Value>,
+    ) -> Result<Message, AppError> {
+        message_repo::create_message(
+            &self.pool,
+            match_id,
+            sender_id,
+            parent_message_id,
+            content_type,
+            body.as_deref(),
+            metadata.as_ref(),
+        )
+        .await
+        .map_err(Into::into)
+    }
+
+    pub async fn edit_message(
+        &self,
+        message_id: Uuid,
+        sender_id: Uuid,
+        new_body: String,
+    ) -> Result<Message, AppError> {
+        let msg = message_repo::get_message_by_id(&self.pool, message_id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("message".to_string()))?;
+        if msg.sender_id != sender_id {
+            return Err(AppError::Unauthorized);
+        }
+        let mut history: Vec<serde_json::Value> = msg
+            .edit_history
+            .as_ref()
+            .and_then(|h| serde_json::from_value(h.clone()).ok())
+            .unwrap_or_default();
+        history.push(serde_json::json!({ "body": msg.body, "at": chrono::Utc::now() }));
+        let edit_history = serde_json::to_value(history).unwrap_or(serde_json::Value::Array(vec![]));
+        message_repo::update_message(&self.pool, message_id, &new_body, &edit_history)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn get_reactions_for_message(
+        &self,
+        message_id: Uuid,
+    ) -> Result<Vec<crate::domain::MessageReaction>, AppError> {
+        message_repo::get_reactions_for_message(&self.pool, message_id)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub async fn add_reaction(
+        &self,
+        message_id: Uuid,
+        user_id: Uuid,
+        emoji: String,
+    ) -> Result<crate::domain::MessageReaction, AppError> {
+        message_repo::add_reaction(&self.pool, message_id, user_id, &emoji)
+            .await
+            .map_err(Into::into)
+    }
+}

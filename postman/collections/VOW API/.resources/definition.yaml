@@ -1,0 +1,4 @@
+$kind: collection
+description: "API principale. REST : users, profiles, matches, media (Get by ID,
+  list for user). Utilise {{api_url}}. Renseigner {{user_id}}, {{match_id}},
+  {{media_id}} dans l'environnement avec des UUID réels."

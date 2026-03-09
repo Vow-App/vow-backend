@@ -1,0 +1,13 @@
+$kind: http-request
+description: Obtenir un nouveau access_token à partir du refresh_token.
+url: "{{identity_url}}/auth/refresh"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "refresh_token": "{{refresh_token}}"
+    }
+order: 3000

@@ -1,0 +1,5 @@
+$kind: http-request
+description: Vérifie que l'API et la base répondent.
+url: "{{api_url}}/health"
+method: GET
+order: 2000

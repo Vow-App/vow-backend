@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{subscription_url}}/readyz"
+method: GET
+order: 3000

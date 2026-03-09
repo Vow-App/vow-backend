@@ -1,0 +1,5 @@
+$kind: http-request
+description: Liste les médias d'un utilisateur.
+url: "{{api_url}}/users/{{user_id}}/media"
+method: GET
+order: 4000

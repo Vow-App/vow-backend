@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 use sqlx::Type;
 
+/// PostgreSQL peut renvoyer le type comme "account_status_enum" (sans schéma).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.account_status_enum", rename_all = "lowercase")]
+#[sqlx(type_name = "account_status_enum", rename_all = "lowercase")]
 pub enum AccountStatus {
     Activated,
     Banned,

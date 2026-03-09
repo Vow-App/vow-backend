@@ -1,0 +1,5 @@
+$kind: http-request
+description: Racine du service.
+url: "{{messaging_gateway_url}}/api/v1/"
+method: GET
+order: 1000

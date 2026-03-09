@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{matching_url}}/healthz"
+method: GET
+order: 2000

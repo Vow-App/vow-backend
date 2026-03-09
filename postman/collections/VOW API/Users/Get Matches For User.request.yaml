@@ -1,0 +1,5 @@
+$kind: http-request
+description: "Liste les matchs d'un utilisateur (pagination : limit, cursor)."
+url: "{{api_url}}/users/{{user_id}}/matches?limit=20"
+method: GET
+order: 3000

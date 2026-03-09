@@ -1,0 +1,22 @@
+# Use this workspace to collaborate
+workspace:
+  id: d3735083-7fc6-413d-88e7-279f86f21321
+
+localResources:
+  specs:
+    - ..\services\analytics\openapi.yaml
+    - ..\services\interaction\openapi.yaml
+    - ..\services\identity\openapi.yaml
+    - ..\services\media\openapi.yaml
+    - ..\services\matching\openapi.yaml
+    - ..\services\moderation\openapi.yaml
+    - ..\services\notification\openapi.yaml
+    - ..\services\profile\openapi.yaml
+    - ..\services\user\openapi.yaml
+    - ..\services\subscription\openapi.yaml
+    - ..\services\messaging\api\openapi.yaml
+    - ..\services\messaging\gateway\openapi.yaml
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+cloudResources:
+  collections: {}

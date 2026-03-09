@@ -3,6 +3,8 @@
 pub mod auth;
 pub mod domain;
 pub mod error;
-pub mod repositories;
-pub mod services;
 pub mod graphql;
+pub mod repositories;
+pub mod rest;
+pub mod services;
+pub mod state;

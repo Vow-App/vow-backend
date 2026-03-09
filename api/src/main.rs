@@ -1,6 +1,7 @@
 //! VOW GraphQL API — frontend ↔ backend ↔ Supabase (Postgres).
 //!
-//! Requires DATABASE_URL (Postgres, e.g. Supabase). Optional: CORS_ORIGINS, JWT_JWKS_URL, HTTP_ADDR.
+//! Au démarrage, charge le fichier `.env` à la racine du repo (dotenvy).
+//! Variables utilisées : DATABASE_URL (requis), HTTP_ADDR, CORS_ORIGINS, JWT_JWKS_URL, etc.
 
 use api::auth::JwtValidator;
 use api::graphql::{router, schema};
@@ -9,6 +10,8 @@ use tracing::info;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Charge le .env à la racine du repo (priorité aux variables déjà définies dans le shell)
+    dotenvy::dotenv().ok();
     tracing_subscriber::fmt::init();
     let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
         "postgresql://postgres:postgres@localhost:5432/vow".to_string()

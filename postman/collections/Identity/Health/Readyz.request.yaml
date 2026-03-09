@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{identity_url}}/readyz"
+method: GET
+order: 2000

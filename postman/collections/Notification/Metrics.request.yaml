@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{notification_url}}/metrics"
+method: GET
+order: 4000

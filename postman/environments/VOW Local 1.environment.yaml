@@ -1,0 +1,59 @@
+name: VOW Local
+values:
+  - key: api_url
+    value: 'http://localhost:3000'
+    enabled: true
+  - key: identity_url
+    value: 'http://localhost:8080'
+    enabled: true
+  - key: user_url
+    value: 'http://localhost:8081'
+    enabled: true
+  - key: profile_url
+    value: 'http://localhost:8082'
+    enabled: true
+  - key: matching_url
+    value: 'http://localhost:8083'
+    enabled: true
+  - key: interaction_url
+    value: 'http://localhost:8084'
+    enabled: true
+  - key: media_url
+    value: 'http://localhost:8085'
+    enabled: true
+  - key: notification_url
+    value: 'http://localhost:8086'
+    enabled: true
+  - key: subscription_url
+    value: 'http://localhost:8087'
+    enabled: true
+  - key: moderation_url
+    value: 'http://localhost:8088'
+    enabled: true
+  - key: analytics_url
+    value: 'http://localhost:8089'
+    enabled: true
+  - key: messaging_api_url
+    value: 'http://localhost:8091'
+    enabled: true
+  - key: messaging_gateway_url
+    value: 'http://localhost:8090'
+    enabled: true
+  - key: auth_token
+    value: ''
+    enabled: true
+  - key: refresh_token
+    value: ''
+    enabled: true
+  - key: session_id
+    value: ''
+    enabled: true
+  - key: user_id
+    value: 00000000-0000-0000-0000-000000000001
+    enabled: true
+  - key: match_id
+    value: 00000000-0000-0000-0000-000000000002
+    enabled: true
+  - key: media_id
+    value: 00000000-0000-0000-0000-000000000003
+    enabled: true

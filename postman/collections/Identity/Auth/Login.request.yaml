@@ -1,0 +1,15 @@
+$kind: http-request
+description: Connexion. Retourne access_token et refresh_token.
+url: "{{identity_url}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "login": "user@example.com",
+      "password": "secure-password",
+      "device_id": "optional-device-id"
+    }
+order: 2000

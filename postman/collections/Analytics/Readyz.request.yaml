@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{analytics_url}}/readyz"
+method: GET
+order: 3000

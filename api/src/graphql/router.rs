@@ -1,26 +1,20 @@
-//! Axum router: GraphQL, health, CORS. Frontend calls /graphql; backend uses Services → DB (Supabase).
+//! Axum router: GraphQL, REST, health, CORS. Frontend calls /graphql; REST for Postman (get user by id, etc.).
 
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::Router;
+
+use crate::rest;
 use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
 use tower_http::cors::{Any, CorsLayer};
 
 use crate::auth::{self, JwtValidator};
-use crate::graphql::schema::ApiSchema;
 use crate::graphql::context::{GraphQLContext, Services};
-use crate::services::{UserService, ProfileService, MatchService, MessageService, MediaService, ActionService, SubscriptionService, SupportService};
+use crate::graphql::schema::ApiSchema;
+use crate::services::{ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService, SupportService, UserService};
+use crate::state::AppState;
 use sqlx::PgPool;
-
-/// Shared app state (one state type for all routes).
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: PgPool,
-    pub schema: ApiSchema,
-    pub services: Services,
-    pub jwt: Option<JwtValidator>,
-}
 
 /// Build the app with CORS, health, and GraphQL. Use this from main.
 pub fn build_app(schema: ApiSchema, services: Services, pool: PgPool, jwt: Option<JwtValidator>) -> Router {
@@ -31,10 +25,18 @@ pub fn build_app(schema: ApiSchema, services: Services, pool: PgPool, jwt: Optio
         jwt,
     };
     let cors = cors_layer();
+    let rest_routes = Router::new()
+        .route("/users/{id}", get(rest::get_user_by_id))
+        .route("/users/{id}/profile", get(rest::get_profile_by_user_id))
+        .route("/users/{id}/matches", get(rest::get_matches_for_user))
+        .route("/users/{id}/media", get(rest::get_media_for_user))
+        .route("/matches/{id}", get(rest::get_match_by_id))
+        .route("/media/{id}", get(rest::get_media_by_id));
     Router::new()
         .route("/", get(api_info))
         .route("/health", get(health_check))
         .route("/graphql", get(playground).post(graphql_handler))
+        .merge(rest_routes)
         .with_state(state)
         .layer(cors)
 }

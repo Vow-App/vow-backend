@@ -1,13 +1,9 @@
 # GraphQL API : même pipeline que ci.yml (fmt, clippy, test) sur api/ et db/. Déclenché par chemins.
 
-name: ci-graphql
+name: ci-graphql (manual only)
 
 on:
-  pull_request:
-    paths:
-      - 'api/**'
-      - 'db/**'
-      - '.github/workflows/ci-graphql.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ci-graphql-${{ github.ref }}

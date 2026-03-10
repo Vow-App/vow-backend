@@ -29,11 +29,7 @@ impl Loader<Uuid> for UserLoader {
         if keys.is_empty() {
             return Ok(HashMap::new());
         }
-        let users = self
-            .user_service
-            .get_users(keys)
-            .await
-            .map_err(Arc::new)?;
+        let users = self.user_service.get_users(keys).await.map_err(Arc::new)?;
         Ok(users.into_iter().map(|u| (u.id, u)).collect())
     }
 }

@@ -4,7 +4,7 @@ use async_graphql::*;
 use chrono::NaiveDate;
 use uuid::Uuid;
 
-use crate::domain::{Gender, EducationLevel, ContentType, MediaType};
+use crate::domain::{ContentType, EducationLevel, Gender, MediaType};
 
 #[derive(InputObject)]
 pub struct ProfileInput {
@@ -101,7 +101,8 @@ pub(crate) fn parse_media_type(s: &str) -> Option<MediaType> {
 
 impl ProfileInput {
     pub fn to_domain_profile(self, user_id: Uuid) -> Result<crate::domain::Profile, String> {
-        let gender = parse_gender(&self.gender).ok_or_else(|| format!("invalid gender: {}", self.gender))?;
+        let gender =
+            parse_gender(&self.gender).ok_or_else(|| format!("invalid gender: {}", self.gender))?;
         let education_level = self
             .education_level
             .as_ref()

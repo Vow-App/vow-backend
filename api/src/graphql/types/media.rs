@@ -1,8 +1,8 @@
 //! GraphQL Media type — every column from vow.media.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Media as DomainMedia;
 

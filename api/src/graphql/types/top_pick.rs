@@ -32,7 +32,9 @@ impl TopPick {
 
     /// Resolve suggested user via UserLoader.
     async fn suggested_user(&self, ctx: &Context<'_>) -> Result<Option<User>> {
-        let loader = ctx.data::<DataLoader<UserLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
         let user = loader
             .load_one(self.suggested_user_id)
             .await

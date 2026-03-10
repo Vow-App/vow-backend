@@ -17,7 +17,9 @@ pub struct SubscriptionLoader {
 
 impl SubscriptionLoader {
     pub fn new(subscription_service: SubscriptionService) -> Self {
-        Self { subscription_service }
+        Self {
+            subscription_service,
+        }
     }
 }
 

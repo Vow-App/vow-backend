@@ -1,17 +1,21 @@
 //! GraphQL query root — resolvers use DataLoaders (batch) or services.
 
-pub mod user_query;
-pub mod profile_query;
 pub mod match_query;
 pub mod message_query;
+pub mod profile_query;
+pub mod user_query;
 
 use async_graphql::dataloader::DataLoader;
 use async_graphql::*;
 use uuid::Uuid;
 
-use crate::graphql::connection::{MatchConnection, MatchEdge, MessageConnection, MessageEdge, PageInfo};
+use crate::graphql::connection::{
+    MatchConnection, MatchEdge, MessageConnection, MessageEdge, PageInfo,
+};
 use crate::graphql::context::GraphQLContext;
-use crate::graphql::dataloaders::{UserLoader, ProfileLoader, MatchLoader, MessageLoader, MediaLoader, SubscriptionLoader};
+use crate::graphql::dataloaders::{
+    MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
+};
 use crate::graphql::types::*;
 
 const DEFAULT_PAGE_SIZE: i64 = 20;
@@ -29,35 +33,45 @@ impl QueryRoot {
             Some(id) => id,
             None => return Ok(None),
         };
-        let loader = ctx.data::<DataLoader<UserLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
         let user = loader.load_one(user_id).await.map_err(|e| e.to_string())?;
         Ok(user.map(User::from))
     }
 
     /// Get user by id (via UserLoader — batch).
     async fn user(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<User>> {
-        let loader = ctx.data::<DataLoader<UserLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
         let user = loader.load_one(id).await.map_err(|e| e.to_string())?;
         Ok(user.map(User::from))
     }
 
     /// Get profile by user id (via ProfileLoader).
     async fn profile(&self, ctx: &Context<'_>, user_id: Uuid) -> Result<Option<Profile>> {
-        let loader = ctx.data::<DataLoader<ProfileLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<ProfileLoader>>()
+            .map_err(|e| e.message)?;
         let profile = loader.load_one(user_id).await.map_err(|e| e.to_string())?;
         Ok(profile.map(Profile::from))
     }
 
     /// Get match by id (via MatchLoader).
     async fn match_(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Match>> {
-        let loader = ctx.data::<DataLoader<MatchLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<MatchLoader>>()
+            .map_err(|e| e.message)?;
         let m = loader.load_one(id).await.map_err(|e| e.to_string())?;
         Ok(m.map(Match::from))
     }
 
     /// Get message by id (via MessageLoader).
     async fn message(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Message>> {
-        let loader = ctx.data::<DataLoader<MessageLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<MessageLoader>>()
+            .map_err(|e| e.message)?;
         let m = loader.load_one(id).await.map_err(|e| e.to_string())?;
         Ok(m.map(Message::from))
     }
@@ -146,14 +160,18 @@ impl QueryRoot {
 
     /// Get media by id (via MediaLoader).
     async fn media(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Media>> {
-        let loader = ctx.data::<DataLoader<MediaLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<MediaLoader>>()
+            .map_err(|e| e.message)?;
         let m = loader.load_one(id).await.map_err(|e| e.to_string())?;
         Ok(m.map(Media::from))
     }
 
     /// Get subscription by id (via SubscriptionLoader).
     async fn subscription(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Subscription>> {
-        let loader = ctx.data::<DataLoader<SubscriptionLoader>>().map_err(|e| e.message)?;
+        let loader = ctx
+            .data::<DataLoader<SubscriptionLoader>>()
+            .map_err(|e| e.message)?;
         let s = loader.load_one(id).await.map_err(|e| e.to_string())?;
         Ok(s.map(Subscription::from))
     }

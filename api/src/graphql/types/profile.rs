@@ -1,8 +1,8 @@
 //! GraphQL Profile type — every column from vow.profiles.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::NaiveDate;
+use uuid::Uuid;
 
 use crate::domain::Profile as DomainProfile;
 

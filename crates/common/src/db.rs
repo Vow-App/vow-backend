@@ -1,10 +1,13 @@
-use std::str::FromStr;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::PgPool;
+use std::str::FromStr;
 
 /// Builds the connection URL, optionally appending sslrootcert when SSL_ROOT_CERT is set.
 fn connection_url(database_url: &str) -> String {
-    let Some(ssl_root) = std::env::var("SSL_ROOT_CERT").ok().filter(|s| !s.is_empty()) else {
+    let Some(ssl_root) = std::env::var("SSL_ROOT_CERT")
+        .ok()
+        .filter(|s| !s.is_empty())
+    else {
         return database_url.to_string();
     };
     let separator = if database_url.contains('?') { '&' } else { '?' };
@@ -15,7 +18,8 @@ fn connection_url(database_url: &str) -> String {
 /// Supabase transaction pooler (port 6543), which does not support prepared statements.
 pub async fn pg_pool(database_url: &str, max_connections: u32) -> anyhow::Result<PgPool> {
     let url = connection_url(database_url);
-    let opts = PgConnectOptions::from_str(&url).map_err(|_| anyhow::anyhow!("Invalid DATABASE_URL"))?;
+    let opts =
+        PgConnectOptions::from_str(&url).map_err(|_| anyhow::anyhow!("Invalid DATABASE_URL"))?;
     let opts = opts.statement_cache_capacity(0);
     let pool = PgPoolOptions::new()
         .max_connections(max_connections)

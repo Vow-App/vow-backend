@@ -13,9 +13,8 @@ async fn main() -> anyhow::Result<()> {
     // Charge le .env à la racine du repo (priorité aux variables déjà définies dans le shell)
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt::init();
-    let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| {
-        "postgresql://postgres:postgres@localhost:5432/vow".to_string()
-    });
+    let database_url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgresql://postgres:postgres@localhost:5432/vow".to_string());
     let pool = common::db::pg_pool(&database_url, 10).await?;
     let services = router::make_services(pool.clone());
     let schema = schema::build_schema(services.clone());

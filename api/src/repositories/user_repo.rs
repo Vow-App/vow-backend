@@ -42,11 +42,7 @@ pub async fn get_users_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<User>, 
 }
 
 /// Update a user's email (and updated_at). Returns the updated user.
-pub async fn update_email(
-    pool: &PgPool,
-    id: Uuid,
-    email: &str,
-) -> Result<User, sqlx::Error> {
+pub async fn update_email(pool: &PgPool, id: Uuid, email: &str) -> Result<User, sqlx::Error> {
     sqlx::query_as::<_, User>(
         r#"
         UPDATE vow.users

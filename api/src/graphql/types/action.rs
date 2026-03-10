@@ -1,8 +1,8 @@
 //! GraphQL Action type — every column from vow.actions.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Action as DomainAction;
 

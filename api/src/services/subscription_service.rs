@@ -29,7 +29,10 @@ impl SubscriptionService {
             .map_err(Into::into)
     }
 
-    pub async fn get_active_for_user(&self, user_id: Uuid) -> Result<Option<Subscription>, AppError> {
+    pub async fn get_active_for_user(
+        &self,
+        user_id: Uuid,
+    ) -> Result<Option<Subscription>, AppError> {
         subscription_repo::get_active_by_user_id(&self.pool, user_id)
             .await
             .map_err(Into::into)

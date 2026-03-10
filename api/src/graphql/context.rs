@@ -3,8 +3,8 @@
 use uuid::Uuid;
 
 use crate::services::{
-    UserService, ProfileService, MatchService, MessageService,
-    MediaService, ActionService, SubscriptionService, SupportService,
+    ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
+    SupportService, UserService,
 };
 
 /// Services container for resolvers. Resolvers must never run SQL; they call these only.

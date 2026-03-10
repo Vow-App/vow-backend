@@ -53,10 +53,11 @@ impl FromRequestParts<AppState> for AuthUser {
         validation.set_issuer(&[cfg.jwt_issuer.as_str()]);
         validation.set_audience(&[cfg.jwt_audience.as_str()]);
 
-        let data = jsonwebtoken::decode::<Claims>(token, decoding_key, &validation).map_err(|e| {
-            warn!(error = %e, "JWT validation failed");
-            StatusCode::UNAUTHORIZED
-        })?;
+        let data =
+            jsonwebtoken::decode::<Claims>(token, decoding_key, &validation).map_err(|e| {
+                warn!(error = %e, "JWT validation failed");
+                StatusCode::UNAUTHORIZED
+            })?;
 
         let user_id = Uuid::parse_str(&data.claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
         let session_id = Uuid::parse_str(&data.claims.sid).map_err(|_| StatusCode::UNAUTHORIZED)?;

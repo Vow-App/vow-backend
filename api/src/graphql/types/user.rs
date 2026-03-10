@@ -1,11 +1,11 @@
 //! GraphQL User type — every column from vow.users.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
-use crate::domain::User as DomainUser;
 use crate::domain::AccountStatus;
+use crate::domain::User as DomainUser;
 
 #[derive(SimpleObject)]
 pub struct User {

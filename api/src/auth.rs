@@ -42,7 +42,9 @@ pub struct JwtValidator {
 
 impl JwtValidator {
     pub async fn from_env() -> Option<Self> {
-        let jwks_url = std::env::var("JWT_JWKS_URL").ok().filter(|u| !u.is_empty())?;
+        let jwks_url = std::env::var("JWT_JWKS_URL")
+            .ok()
+            .filter(|u| !u.is_empty())?;
         let issuer = std::env::var("JWT_ISSUER").unwrap_or_else(|_| "vow-identity".to_string());
         let audience = std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "vow".to_string());
         let keys = Self::fetch_jwks(&jwks_url).await?;
@@ -51,7 +53,11 @@ impl JwtValidator {
             return None;
         }
         tracing::info!(keys_count = keys.len(), "JWT validator loaded from JWKS");
-        Some(Self { keys, issuer, audience })
+        Some(Self {
+            keys,
+            issuer,
+            audience,
+        })
     }
 
     async fn fetch_jwks(url: &str) -> Option<Vec<DecodingKey>> {
@@ -91,9 +97,14 @@ impl JwtValidator {
     }
 }
 
-pub fn current_user_from_header(auth_header: Option<&str>, validator: Option<&JwtValidator>) -> Option<Uuid> {
+pub fn current_user_from_header(
+    auth_header: Option<&str>,
+    validator: Option<&JwtValidator>,
+) -> Option<Uuid> {
     let validator = validator?;
     let auth = auth_header?;
-    let token = auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer "))?;
+    let token = auth
+        .strip_prefix("Bearer ")
+        .or_else(|| auth.strip_prefix("bearer "))?;
     validator.user_id_from_token(token.trim())
 }

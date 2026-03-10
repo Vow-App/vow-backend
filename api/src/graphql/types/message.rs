@@ -1,8 +1,8 @@
 //! GraphQL Message and MessageReaction types — vow.messages, vow.message_reactions.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::{Message as DomainMessage, MessageReaction as DomainMessageReaction};
 use crate::graphql::context::GraphQLContext;

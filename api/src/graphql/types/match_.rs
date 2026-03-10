@@ -2,8 +2,8 @@
 
 use async_graphql::dataloader::DataLoader;
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Match as DomainMatch;
 use crate::graphql::dataloaders::UserLoader;
@@ -24,14 +24,24 @@ pub struct Match {
 #[ComplexObject]
 impl Match {
     async fn user_one(&self, ctx: &Context<'_>) -> Result<Option<User>> {
-        let loader = ctx.data::<DataLoader<UserLoader>>().map_err(|e| e.message)?;
-        let user = loader.load_one(self.user_one_id).await.map_err(|e| e.to_string())?;
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
+        let user = loader
+            .load_one(self.user_one_id)
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(user.map(User::from))
     }
 
     async fn user_two(&self, ctx: &Context<'_>) -> Result<Option<User>> {
-        let loader = ctx.data::<DataLoader<UserLoader>>().map_err(|e| e.message)?;
-        let user = loader.load_one(self.user_two_id).await.map_err(|e| e.to_string())?;
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
+        let user = loader
+            .load_one(self.user_two_id)
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(user.map(User::from))
     }
 }

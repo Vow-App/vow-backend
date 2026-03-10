@@ -81,7 +81,8 @@ impl MessageService {
             .and_then(|h| serde_json::from_value(h.clone()).ok())
             .unwrap_or_default();
         history.push(serde_json::json!({ "body": msg.body, "at": chrono::Utc::now() }));
-        let edit_history = serde_json::to_value(history).unwrap_or(serde_json::Value::Array(vec![]));
+        let edit_history =
+            serde_json::to_value(history).unwrap_or(serde_json::Value::Array(vec![]));
         message_repo::update_message(&self.pool, message_id, &new_body, &edit_history)
             .await
             .map_err(Into::into)

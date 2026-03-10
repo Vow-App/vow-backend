@@ -190,7 +190,10 @@ pub enum AppSettingsLanguage {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.app_settings_theme_mode_enum", rename_all = "lowercase")]
+#[sqlx(
+    type_name = "vow.app_settings_theme_mode_enum",
+    rename_all = "lowercase"
+)]
 pub enum AppSettingsThemeMode {
     Light,
     Dark,

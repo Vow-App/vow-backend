@@ -72,15 +72,10 @@ pub async fn get_user_by_id(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     tracing::info!(user_id = %id, "GET /users/:id");
-    let user = state
-        .services
-        .user
-        .get_user(id)
-        .await?
-        .ok_or_else(|| {
-            tracing::warn!(user_id = %id, "user not found in database");
-            AppError::NotFound("user".into())
-        })?;
+    let user = state.services.user.get_user(id).await?.ok_or_else(|| {
+        tracing::warn!(user_id = %id, "user not found in database");
+        AppError::NotFound("user".into())
+    })?;
     Ok(Json(serde_json::to_value(&user).unwrap()))
 }
 

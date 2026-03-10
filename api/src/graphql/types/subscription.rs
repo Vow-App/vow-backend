@@ -1,8 +1,8 @@
 //! GraphQL Subscription type — every column from vow.subscriptions.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Subscription as DomainSubscription;
 

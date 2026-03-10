@@ -20,7 +20,8 @@ pub async fn get_messages_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Mess
         .bind(ids)
         .fetch_all(pool)
         .await?;
-    let map: std::collections::HashMap<Uuid, Message> = rows.into_iter().map(|m| (m.id, m)).collect();
+    let map: std::collections::HashMap<Uuid, Message> =
+        rows.into_iter().map(|m| (m.id, m)).collect();
     Ok(ids.iter().filter_map(|id| map.get(id).cloned()).collect())
 }
 
@@ -61,11 +62,16 @@ pub async fn get_messages_for_match(
     Ok(rows)
 }
 
-pub async fn get_reactions_for_message(pool: &PgPool, message_id: Uuid) -> Result<Vec<MessageReaction>, sqlx::Error> {
-    sqlx::query_as::<_, MessageReaction>("SELECT * FROM vow.message_reactions WHERE message_id = $1")
-        .bind(message_id)
-        .fetch_all(pool)
-        .await
+pub async fn get_reactions_for_message(
+    pool: &PgPool,
+    message_id: Uuid,
+) -> Result<Vec<MessageReaction>, sqlx::Error> {
+    sqlx::query_as::<_, MessageReaction>(
+        "SELECT * FROM vow.message_reactions WHERE message_id = $1",
+    )
+    .bind(message_id)
+    .fetch_all(pool)
+    .await
 }
 
 pub async fn create_message(

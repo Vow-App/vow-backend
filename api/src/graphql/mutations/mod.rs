@@ -69,7 +69,11 @@ impl MutationRoot {
     }
 
     /// Add a reaction to a message.
-    async fn add_reaction(&self, ctx: &Context<'_>, input: AddReactionInput) -> Result<MessageReaction> {
+    async fn add_reaction(
+        &self,
+        ctx: &Context<'_>,
+        input: AddReactionInput,
+    ) -> Result<MessageReaction> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         if gctx.current_user_id != Some(input.user_id) {
             return Err("unauthorized".into());
@@ -189,12 +193,7 @@ impl MutationRoot {
     }
 
     /// Update the current user's location (WGS84 lat/lon).
-    async fn update_my_location(
-        &self,
-        ctx: &Context<'_>,
-        lat: f64,
-        lon: f64,
-    ) -> Result<User> {
+    async fn update_my_location(&self, ctx: &Context<'_>, lat: f64, lon: f64) -> Result<User> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         let current = gctx.current_user_id.ok_or("unauthorized")?;
         // Store as SRID=4326 geography WKT.

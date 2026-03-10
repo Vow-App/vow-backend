@@ -12,12 +12,20 @@ use tower_http::cors::{Any, CorsLayer};
 use crate::auth::{self, JwtValidator};
 use crate::graphql::context::{GraphQLContext, Services};
 use crate::graphql::schema::ApiSchema;
-use crate::services::{ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService, SupportService, UserService};
+use crate::services::{
+    ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
+    SupportService, UserService,
+};
 use crate::state::AppState;
 use sqlx::PgPool;
 
 /// Build the app with CORS, health, and GraphQL. Use this from main.
-pub fn build_app(schema: ApiSchema, services: Services, pool: PgPool, jwt: Option<JwtValidator>) -> Router {
+pub fn build_app(
+    schema: ApiSchema,
+    services: Services,
+    pool: PgPool,
+    jwt: Option<JwtValidator>,
+) -> Router {
     let state = AppState {
         pool: pool.clone(),
         schema: schema.clone(),
@@ -30,7 +38,10 @@ pub fn build_app(schema: ApiSchema, services: Services, pool: PgPool, jwt: Optio
         .route("/users/{id}/profile", get(rest::get_profile_by_user_id))
         .route("/users/{id}/matches", get(rest::get_matches_for_user))
         .route("/users/{id}/media", get(rest::get_media_for_user))
-        .route("/users/{id}/subscription", get(rest::get_active_subscription_for_user))
+        .route(
+            "/users/{id}/subscription",
+            get(rest::get_active_subscription_for_user),
+        )
         .route("/users/{id}/top-picks", get(rest::get_top_picks_for_user))
         .route("/matches/{id}", get(rest::get_match_by_id))
         .route("/matches/{id}/messages", get(rest::get_messages_for_match))
@@ -77,18 +88,19 @@ async fn api_info() -> impl axum::response::IntoResponse {
     }))
 }
 
-async fn health_check(
-    State(state): State<AppState>,
-) -> impl axum::response::IntoResponse {
+async fn health_check(State(state): State<AppState>) -> impl axum::response::IntoResponse {
     let ok = sqlx::query_scalar::<_, i32>("SELECT 1")
         .fetch_one(&state.pool)
         .await
         .is_ok();
     let status = if ok { 200 } else { 503 };
-    (axum::http::StatusCode::from_u16(status).unwrap(), axum::Json(serde_json::json!({
-        "status": if ok { "ok" } else { "unhealthy" },
-        "database": if ok { "connected" } else { "error" },
-    })))
+    (
+        axum::http::StatusCode::from_u16(status).unwrap(),
+        axum::Json(serde_json::json!({
+            "status": if ok { "ok" } else { "unhealthy" },
+            "database": if ok { "connected" } else { "error" },
+        })),
+    )
 }
 
 async fn playground() -> impl axum::response::IntoResponse {
@@ -112,7 +124,11 @@ async fn graphql_handler(
         current_user_id,
         services: state.services.clone(),
     };
-    state.schema.execute(req.into_inner().data(ctx)).await.into()
+    state
+        .schema
+        .execute(req.into_inner().data(ctx))
+        .await
+        .into()
 }
 
 /// Build services from pool (for main.rs wiring).

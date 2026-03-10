@@ -54,7 +54,8 @@ impl IdentityConfig {
         let jwt_private_key_pem = if let Ok(path) = std::env::var("JWT_PRIVATE_KEY_FILE") {
             let path = path.trim();
             if std::path::Path::new(path).exists() {
-                std::fs::read_to_string(path).map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE: {}", e))?
+                std::fs::read_to_string(path)
+                    .map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE: {}", e))?
             } else {
                 // Generate a new 2048-bit RSA key and write it for next runs
                 let mut rng = rand::rngs::OsRng;

@@ -1,5 +1,0 @@
-$kind: http-request
-description: Récupère un match par son UUID. 404 si non trouvé.
-url: "{{api_url}}/matches/{{match_id}}"
-method: GET
-order: 1000

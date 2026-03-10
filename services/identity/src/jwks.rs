@@ -29,12 +29,13 @@ pub fn load_jwt_keys(cfg: &IdentityConfig) -> anyhow::Result<JwtKeys> {
         kid: kid.clone(),
         alg: "RS256".to_string(),
         use_: "sig".to_string(),
-        n,
-        e,
+        n: n.clone(),
+        e: e.clone(),
     };
 
+    // Sign with private key; verify with public key (n, e). from_rsa_components expects base64url (no / or +).
     let encoding = jsonwebtoken::EncodingKey::from_rsa_pem(cfg.jwt_private_key_pem.as_bytes())?;
-    let decoding = jsonwebtoken::DecodingKey::from_rsa_pem(cfg.jwt_private_key_pem.as_bytes())?;
+    let decoding = jsonwebtoken::DecodingKey::from_rsa_components(&n, &e)?;
 
     Ok(JwtKeys {
         encoding,

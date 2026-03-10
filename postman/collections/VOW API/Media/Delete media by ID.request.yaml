@@ -1,0 +1,18 @@
+$kind: http-request
+name: Delete media by ID
+description: "Supprime un média (delete_media). Seul le propriétaire peut supprimer."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteMedia($id: UUID!) { deleteMedia(mediaId: $id) { id userId url type } }",
+      "variables": {
+        "id": "{{media_id}}"
+      }
+    }
+order: 3000

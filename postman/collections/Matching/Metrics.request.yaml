@@ -1,4 +1,0 @@
-$kind: http-request
-url: "{{matching_url}}/metrics"
-method: GET
-order: 4000

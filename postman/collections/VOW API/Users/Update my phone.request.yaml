@@ -1,0 +1,18 @@
+$kind: http-request
+name: Update my phone
+description: "Met à jour le numéro de téléphone de l'utilisateur courant (update_my_phone_number)."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation UpdateMyPhone($phone: String!) { updateMyPhoneNumber(newPhoneNumber: $phone) { id phoneNumber } }",
+      "variables": {
+        "phone": "+33123456789"
+      }
+    }
+order: 7000

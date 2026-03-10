@@ -10,10 +10,14 @@ Configure Postman pour le projet **VOW Backend** (API GraphQL Rust/Axum, dépôt
 
 ### 1. Environnement
 
-Crée un environnement **VOW Local** avec :
+Crée un environnement **VOW Local** avec au minimum :
 
-- **base_url** : `http://localhost:3000` (API tourne sur le port 3000)
-- **auth_token** : (vide par défaut ; à remplir plus tard si tu utilises un JWT)
+- **api_url** : `http://localhost:3000` (API tourne sur le port 3000)
+- **identity_url** : `http://localhost:8080` (service Identity pour Signup/Login/Logout)
+- **auth_token** : (vide par défaut ; à remplir avec l’`access_token` renvoyé par Identity Login)
+- **user_id** : un UUID utilisateur réel (ex. depuis `vow.users`)
+- **match_id** : un UUID de match réel
+- **media_id** : un UUID de média réel
 
 ### 2. Collection « VOW GraphQL API »
 
@@ -125,7 +129,7 @@ Crée les requêtes suivantes dans la collection :
    }
    ```
 
-9. **GraphQL – Top picks for user**  
+- 9. **GraphQL – Top picks for user**  
    - Body :
    ```json
    {
@@ -134,11 +138,24 @@ Crée les requêtes suivantes dans la collection :
    }
    ```
 
+En plus de ces exemples, la collection doit couvrir les mutations CRUD suivantes (toutes via `POST {{api_url}}/graphql`) :
+
+- **Profil** : `upsertProfile(profile: ProfileInput!)`, `deleteProfile()`.
+- **Utilisateur** : `updateMyEmail`, `updateMyPhoneNumber`, `updateMyLocation`, `clearMyEmail`, `clearMyPhoneNumber`, `clearMyLocation`.
+- **Messages** : `sendMessage`, `editMessage`, `addReaction`, `deleteMessage`.
+- **Media** : `addMedia`, `deleteMedia`, `mediaForUser`, `media`.
+- **Matches** : `createMatch`, `matchesForUser`, `match`, `deleteMatch` (soft delete).
+- **Subscriptions** : `subscription`, `activeSubscriptionForUser`, `deleteSubscription`.
+- **Actions** : `createAction`, `action`, `deleteAction`.
+
 ### 3. Résumé
 
-- **Environnement** : `base_url`, `auth_token` (optionnel).
-- **Collection** : auth Bearer sur la collection (optionnel), requêtes GET `/` et `/health`, puis requêtes POST `/graphql` avec body JSON (query + variables).
-- Remplacer les UUID dans les `variables` par des IDs réels de la base VOW (schéma `vow` dans Postgres/Supabase).
+- **Environnement** : `api_url`, `auth_token`, `user_id`, `match_id`, `media_id` (placeholders à adapter).
+- **Collection VOW GraphQL API** :  
+  - Auth Bearer sur la collection (`{{auth_token}}`).  
+  - Requêtes GET `/` et `/health`.  
+  - Requêtes POST `/graphql` avec body JSON (query + variables) pour toutes les queries/mutations CRUD listées ci‑dessus.
+- Toujours remplacer les UUID d’exemple dans les `variables` par des IDs réels de la base VOW (schéma `vow` dans Postgres/Supabase).
 
 Une fois la collection et l’environnement créés, sélectionne l’environnement **VOW Local**, lance l’API avec `cargo run -p api` dans le repo, puis envoie **Health Check** pour vérifier que tout fonctionne.
 

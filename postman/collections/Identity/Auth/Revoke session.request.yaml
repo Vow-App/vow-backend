@@ -1,5 +1,0 @@
-$kind: http-request
-description: Révoquer une session par ID (Bearer requis).
-url: "{{identity_url}}/auth/sessions/{{session_id}}"
-method: DELETE
-order: 6000

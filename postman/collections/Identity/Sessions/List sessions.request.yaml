@@ -1,0 +1,8 @@
+$kind: http-request
+name: List sessions
+description: Liste des sessions actives de l'utilisateur courant.
+url: "{{identity_url}}/auth/sessions"
+method: GET
+headers:
+  Authorization: "Bearer {{auth_token}}"
+order: 1000

@@ -1,5 +1,0 @@
-$kind: http-request
-description: Clés publiques JWT (validation des tokens).
-url: "{{identity_url}}/.well-known/jwks.json"
-method: GET
-order: 2000

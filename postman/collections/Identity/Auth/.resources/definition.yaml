@@ -1,2 +1,3 @@
 $kind: collection
-order: 1000
+description: Inscription, connexion, refresh, logout. Copier access_token → auth_token pour les requêtes protégées.
+order: 2000

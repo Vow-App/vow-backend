@@ -32,3 +32,18 @@ pub async fn get_subscriptions_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec
     let map: std::collections::HashMap<Uuid, Subscription> = rows.into_iter().map(|s| (s.id, s)).collect();
     Ok(ids.iter().filter_map(|id| map.get(id).cloned()).collect())
 }
+
+/// Delete a subscription by id and owner. Returns the deleted subscription.
+pub async fn delete_subscription(
+    pool: &PgPool,
+    id: Uuid,
+    user_id: Uuid,
+) -> Result<Subscription, sqlx::Error> {
+    sqlx::query_as::<_, Subscription>(
+        "DELETE FROM vow.subscriptions WHERE id = $1 AND user_id = $2 RETURNING *",
+    )
+    .bind(id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+}

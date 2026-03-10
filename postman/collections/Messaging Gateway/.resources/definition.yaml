@@ -1,3 +1,0 @@
-$kind: collection
-description: "Service Messaging Gateway (HTTP/WebSocket). Utilise
-  {{messaging_gateway_url}}. Port par défaut : 8090."

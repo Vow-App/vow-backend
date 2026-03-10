@@ -56,3 +56,18 @@ pub async fn create_media(
     .fetch_one(pool)
     .await
 }
+
+/// Delete a media row by id and owner. Returns the deleted media.
+pub async fn delete_media(
+    pool: &PgPool,
+    media_id: Uuid,
+    user_id: Uuid,
+) -> Result<Media, sqlx::Error> {
+    sqlx::query_as::<_, Media>(
+        "DELETE FROM vow.media WHERE id = $1 AND user_id = $2 RETURNING id, user_id, url, type, is_validated, blur_rate, position, created_at, updated_at",
+    )
+    .bind(media_id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+}

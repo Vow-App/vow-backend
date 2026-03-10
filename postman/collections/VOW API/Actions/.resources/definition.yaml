@@ -1,0 +1,3 @@
+$kind: collection
+description: Actions (action by ID, create action, delete action).
+order: 8000

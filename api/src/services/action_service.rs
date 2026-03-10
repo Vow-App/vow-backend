@@ -44,4 +44,21 @@ impl ActionService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn delete_action(
+        &self,
+        id: Uuid,
+        requester_id: Uuid,
+    ) -> Result<Action, AppError> {
+        let action = action_repo::get_action_by_id(&self.pool, id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("action".to_string()))?;
+        if action.actor_id != requester_id {
+            return Err(AppError::Unauthorized);
+        }
+        action_repo::delete_action(&self.pool, id, requester_id)
+            .await
+            .map_err(Into::into)
+    }
 }

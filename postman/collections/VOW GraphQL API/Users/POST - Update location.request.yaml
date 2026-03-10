@@ -1,0 +1,19 @@
+$kind: http-request
+name: Update my location
+description: "Met à jour la localisation de l'utilisateur courant (update_my_location) à partir de lat/lon WGS84."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation UpdateMyLocation($lat: Float!, $lon: Float!) { updateMyLocation(lat: $lat, lon: $lon) { id location } }",
+      "variables": {
+        "lat": 48.8566,
+        "lon": 2.3522
+      }
+    }
+order: 5000

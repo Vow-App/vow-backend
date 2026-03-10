@@ -20,6 +20,8 @@ use crate::{auth::AppState, config::IdentityConfig, jwks::load_jwt_keys};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Load .env from repo root when running with `cargo run -p identity`
+    dotenvy::dotenv().ok();
     let cfg = IdentityConfig::from_env()?;
     observability::init_tracing(
         &cfg.service_name,

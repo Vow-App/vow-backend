@@ -1,0 +1,17 @@
+$kind: http-request
+name: Profile by user ID
+description: Récupère le profil d'un utilisateur par son userId via GraphQL.
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetProfile($userId: UUID!) { profile(userId: $userId) { userId fullName bio birthDate gender city country } }",
+      "variables": {
+        "userId": "{{user_id}}"
+      }
+    }
+order: 1000

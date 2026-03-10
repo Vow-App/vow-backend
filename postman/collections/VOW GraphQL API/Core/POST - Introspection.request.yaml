@@ -1,0 +1,14 @@
+$kind: http-request
+name: Introspection
+description: Requête minimale pour vérifier POST /graphql (retourne __typename).
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "{ __typename }"
+    }
+order: 3000

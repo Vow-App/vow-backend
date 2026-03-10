@@ -1,5 +1,14 @@
 $kind: http-request
-description: Déconnexion (nécessite Bearer token).
+name: Logout
+description: |
+  Déconnexion (invalide la session et les refresh tokens associés).
+  - Utiliser l'**access_token** (champ access_token de la réponse Login ou Signup), pas le refresh_token.
+  - Après Login ou Signup, copier le champ **access_token** de la réponse JSON dans la variable d'environnement **auth_token** (éditer l'environnement VOW Local).
+  - Réponse succès : 200 avec {"ok": true}.
+  - Si 401 : token invalide ou expiré → refaire Login et réessayer Logout.
 url: "{{identity_url}}/auth/logout"
 method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
 order: 4000

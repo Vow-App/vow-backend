@@ -1,0 +1,3 @@
+$kind: collection
+description: Utilisateurs (me, user by ID, mise à jour email/téléphone/localisation).
+order: 2000

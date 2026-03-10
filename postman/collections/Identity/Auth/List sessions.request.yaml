@@ -1,5 +1,0 @@
-$kind: http-request
-description: Lister les sessions de l'utilisateur (Bearer requis).
-url: "{{identity_url}}/auth/sessions"
-method: GET
-order: 5000

@@ -125,3 +125,11 @@ pub async fn add_reaction(
     .fetch_one(pool)
     .await
 }
+
+/// Delete a message by id and return the deleted row.
+pub async fn delete_message(pool: &PgPool, message_id: Uuid) -> Result<Message, sqlx::Error> {
+    sqlx::query_as::<_, Message>("DELETE FROM vow.messages WHERE id = $1 RETURNING *")
+        .bind(message_id)
+        .fetch_one(pool)
+        .await
+}

@@ -34,4 +34,10 @@ impl ProfileService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn delete_profile(&self, user_id: Uuid) -> Result<Profile, AppError> {
+        profile_repo::delete_profile(&self.pool, user_id)
+            .await
+            .map_err(Into::into)
+    }
 }

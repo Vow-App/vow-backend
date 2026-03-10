@@ -1,5 +1,0 @@
-$kind: http-request
-description: Récupère le profil d'un utilisateur par user_id. 404 si pas de profil.
-url: "{{api_url}}/users/{{user_id}}/profile"
-method: GET
-order: 2000

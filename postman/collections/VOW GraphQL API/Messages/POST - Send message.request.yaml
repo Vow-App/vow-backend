@@ -1,0 +1,24 @@
+$kind: http-request
+name: Send message (in match)
+description: "Envoie un message dans un match (send_message). Nécessite que senderId = user du JWT."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation SendMessage($input: SendMessageInput!) { sendMessage(input: $input) { id matchId senderId body contentType sentAt } }",
+      "variables": {
+        "input": {
+          "matchId": "{{match_id}}",
+          "senderId": "{{user_id}}",
+          "parentMessageId": null,
+          "contentType": "text",
+          "body": "Hello from Postman"
+        }
+      }
+    }
+order: 3000

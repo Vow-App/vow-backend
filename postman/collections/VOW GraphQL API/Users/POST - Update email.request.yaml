@@ -1,0 +1,18 @@
+$kind: http-request
+name: Update my email
+description: "Met à jour l'email de l'utilisateur courant (update_my_email)."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation UpdateMyEmail($email: String!) { updateMyEmail(newEmail: $email) { id email accountStatus } }",
+      "variables": {
+        "email": "new-email@example.com"
+      }
+    }
+order: 3000

@@ -1,5 +1,7 @@
 use std::net::SocketAddr;
 
+use rsa::pkcs8::EncodePrivateKey;
+use rsa::RsaPrivateKey;
 use validator::Validate;
 
 #[derive(Debug, Clone, Validate)]
@@ -40,14 +42,38 @@ pub struct IdentityConfig {
 impl IdentityConfig {
     pub fn from_env() -> anyhow::Result<Self> {
         let service_name = std::env::var("SERVICE_NAME").unwrap_or_else(|_| "identity".to_string());
-        let http_addr: SocketAddr = std::env::var("HTTP_ADDR")
+        // Use IDENTITY_HTTP_ADDR so the service doesn't share HTTP_ADDR with the main API (3000)
+        let http_addr: SocketAddr = std::env::var("IDENTITY_HTTP_ADDR")
+            .or_else(|_| std::env::var("HTTP_ADDR"))
             .unwrap_or_else(|_| "0.0.0.0:8080".to_string())
             .parse()?;
 
         let database_url = std::env::var("DATABASE_URL")?;
         let redis_url = std::env::var("REDIS_URL")?;
 
-        let jwt_private_key_pem = std::env::var("JWT_PRIVATE_KEY")?;
+        let jwt_private_key_pem = if let Ok(path) = std::env::var("JWT_PRIVATE_KEY_FILE") {
+            let path = path.trim();
+            if std::path::Path::new(path).exists() {
+                std::fs::read_to_string(path).map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE: {}", e))?
+            } else {
+                // Generate a new 2048-bit RSA key and write it for next runs
+                let mut rng = rand::rngs::OsRng;
+                let priv_key = RsaPrivateKey::new(&mut rng, 2048)
+                    .map_err(|e| anyhow::anyhow!("RSA key gen: {}", e))?;
+                let pem = priv_key
+                    .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
+                    .map_err(|e| anyhow::anyhow!("RSA PEM encode: {}", e))?;
+                if let Some(parent) = std::path::Path::new(path).parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                std::fs::write(path, pem.as_bytes())
+                    .map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE write: {}", e))?;
+                tracing::info!(path = %path, "Generated new JWT private key file");
+                pem.to_string()
+            }
+        } else {
+            std::env::var("JWT_PRIVATE_KEY")?
+        };
         let jwt_issuer = std::env::var("JWT_ISSUER").unwrap_or_else(|_| "vow-identity".to_string());
         let jwt_audience = std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "vow".to_string());
 

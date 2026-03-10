@@ -1,5 +1,6 @@
 $kind: http-request
-description: "Créer un compte. Body : email, password, device_id (optionnel)."
+name: Signup
+description: "Inscription d'un nouvel utilisateur. Réponse : access_token, refresh_token, expires_in. Copier access_token dans auth_token (environnement) pour les requêtes protégées."
 url: "{{identity_url}}/auth/signup"
 method: POST
 headers:
@@ -8,8 +9,7 @@ body:
   type: text
   content: |-
     {
-      "email": "user@example.com",
-      "password": "secure-password",
-      "device_id": "optional-device-id"
+      "email": "test@example.com",
+      "password": "SecurePassword123!"
     }
 order: 1000

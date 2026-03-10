@@ -1,0 +1,6 @@
+$kind: http-request
+name: Top picks for user
+description: Top picks (suggestions) pour un utilisateur.
+url: "{{api_url}}/users/{{user_id}}/top-picks?limit=10"
+method: GET
+order: 1000

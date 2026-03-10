@@ -1,4 +1,2 @@
 $kind: collection
-description: "API principale. REST : users, profiles, matches, media (Get by ID,
-  list for user). Utilise {{api_url}}. Renseigner {{user_id}}, {{match_id}},
-  {{media_id}} dans l'environnement avec des UUID réels."
+description: "API REST (GET). Même structure que VOW GraphQL API : Core, Users, Profile, Matches, Messages, Media, Subscriptions, Actions, Discovery. Variables : {{api_url}}, {{user_id}}, {{match_id}}, {{media_id}}, {{message_id}}, {{subscription_id}}, {{action_id}}."

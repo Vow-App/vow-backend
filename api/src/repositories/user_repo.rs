@@ -41,6 +41,105 @@ pub async fn get_users_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<User>, 
     Ok(ordered)
 }
 
+/// Update a user's email (and updated_at). Returns the updated user.
+pub async fn update_email(
+    pool: &PgPool,
+    id: Uuid,
+    email: &str,
+) -> Result<User, sqlx::Error> {
+    sqlx::query_as::<_, User>(
+        r#"
+        UPDATE vow.users
+        SET email = $2, updated_at = now()
+        WHERE id = $1 AND is_deleted = false
+        RETURNING id, email, phone_number, is_verified, account_status,
+                  ST_AsText(location) as location, is_deleted, created_at, updated_at
+        "#,
+    )
+    .bind(id)
+    .bind(email)
+    .fetch_one(pool)
+    .await
+}
+
+/// Update a user's phone number (and updated_at). Returns the updated user.
+pub async fn update_phone_number(
+    pool: &PgPool,
+    id: Uuid,
+    phone_number: &str,
+) -> Result<User, sqlx::Error> {
+    sqlx::query_as::<_, User>(
+        r#"
+        UPDATE vow.users
+        SET phone_number = $2, updated_at = now()
+        WHERE id = $1 AND is_deleted = false
+        RETURNING id, email, phone_number, is_verified, account_status,
+                  ST_AsText(location) as location, is_deleted, created_at, updated_at
+        "#,
+    )
+    .bind(id)
+    .bind(phone_number)
+    .fetch_one(pool)
+    .await
+}
+
+/// Update a user's location from WKT (SRID 4326) or clear it when wkt is None.
+pub async fn update_location(
+    pool: &PgPool,
+    id: Uuid,
+    location_wkt: Option<&str>,
+) -> Result<User, sqlx::Error> {
+    sqlx::query_as::<_, User>(
+        r#"
+        UPDATE vow.users
+        SET location = CASE
+              WHEN $2 IS NULL THEN NULL
+              ELSE ST_GeogFromText($2)
+            END,
+            updated_at = now()
+        WHERE id = $1 AND is_deleted = false
+        RETURNING id, email, phone_number, is_verified, account_status,
+                  ST_AsText(location) as location, is_deleted, created_at, updated_at
+        "#,
+    )
+    .bind(id)
+    .bind(location_wkt)
+    .fetch_one(pool)
+    .await
+}
+
+/// Clear a user's email (set to NULL) and return the updated user.
+pub async fn clear_email(pool: &PgPool, id: Uuid) -> Result<User, sqlx::Error> {
+    sqlx::query_as::<_, User>(
+        r#"
+        UPDATE vow.users
+        SET email = NULL, updated_at = now()
+        WHERE id = $1 AND is_deleted = false
+        RETURNING id, email, phone_number, is_verified, account_status,
+                  ST_AsText(location) as location, is_deleted, created_at, updated_at
+        "#,
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+}
+
+/// Clear a user's phone number (set to NULL) and return the updated user.
+pub async fn clear_phone_number(pool: &PgPool, id: Uuid) -> Result<User, sqlx::Error> {
+    sqlx::query_as::<_, User>(
+        r#"
+        UPDATE vow.users
+        SET phone_number = NULL, updated_at = now()
+        WHERE id = $1 AND is_deleted = false
+        RETURNING id, email, phone_number, is_verified, account_status,
+                  ST_AsText(location) as location, is_deleted, created_at, updated_at
+        "#,
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     #[tokio::test]

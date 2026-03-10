@@ -1,2 +1,3 @@
 $kind: collection
-order: 3000
+description: Matchs (match by ID, messages for match, delete match).
+order: 4000

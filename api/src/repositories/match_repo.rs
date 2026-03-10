@@ -85,3 +85,25 @@ pub async fn create_match(
     .fetch_one(pool)
     .await
 }
+
+/// Soft delete a match by id for a given user (user_one or user_two).
+pub async fn soft_delete_match(
+    pool: &PgPool,
+    match_id: Uuid,
+    user_id: Uuid,
+) -> Result<Match, sqlx::Error> {
+    sqlx::query_as::<_, Match>(
+        r#"
+        UPDATE vow.matches
+        SET is_deleted = true, updated_at = now()
+        WHERE id = $1
+          AND is_deleted = false
+          AND (user_one_id = $2 OR user_two_id = $2)
+        RETURNING *
+        "#,
+    )
+    .bind(match_id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+}

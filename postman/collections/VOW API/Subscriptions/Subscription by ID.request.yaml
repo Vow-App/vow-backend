@@ -1,0 +1,6 @@
+$kind: http-request
+name: Subscription by ID
+description: Récupère un abonnement par son UUID. 404 si non trouvé.
+url: "{{api_url}}/subscriptions/{{subscription_id}}"
+method: GET
+order: 1000

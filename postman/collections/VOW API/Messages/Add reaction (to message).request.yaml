@@ -1,0 +1,22 @@
+$kind: http-request
+name: Add reaction (to message)
+description: "Ajoute une réaction à un message (add_reaction). Nécessite que userId = user du JWT."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation AddReaction($input: AddReactionInput!) { addReaction(input: $input) { messageId userId emoji createdAt } }",
+      "variables": {
+        "input": {
+          "messageId": "00000000-0000-0000-0000-000000000010",
+          "userId": "{{user_id}}",
+          "emoji": "🔥"
+        }
+      }
+    }
+order: 6000

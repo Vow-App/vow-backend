@@ -1,0 +1,18 @@
+$kind: http-request
+name: Delete match by ID
+description: "Soft delete un match (delete_match). L'utilisateur doit être user_one ou user_two."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteMatch($id: UUID!) { deleteMatch(matchId: $id) { id userOneId userTwoId isDeleted } }",
+      "variables": {
+        "id": "{{match_id}}"
+      }
+    }
+order: 3000

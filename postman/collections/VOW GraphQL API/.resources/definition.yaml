@@ -1,0 +1,9 @@
+$kind: collection
+description: "API GraphQL principale : POST {{api_url}}/graphql. Toutes les requêtes CRUD passent par GraphQL."
+auth:
+  - id: ""
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{auth_token}}"
+

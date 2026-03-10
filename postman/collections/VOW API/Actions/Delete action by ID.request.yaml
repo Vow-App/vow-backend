@@ -1,0 +1,18 @@
+$kind: http-request
+name: Delete action by ID
+description: "Supprime une action (delete_action). Seul l'acteur peut supprimer."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteAction($id: UUID!) { deleteAction(id: $id) { id actorId targetId actionType origin createdAt } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000030"
+      }
+    }
+order: 3000

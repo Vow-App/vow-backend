@@ -1,0 +1,3 @@
+$kind: collection
+description: Abonnements (subscription by ID, active for user, delete subscription).
+order: 7000

@@ -1,0 +1,6 @@
+$kind: http-request
+name: Action by ID
+description: Récupère une action par son UUID. 404 si non trouvé.
+url: "{{api_url}}/actions/{{action_id}}"
+method: GET
+order: 1000

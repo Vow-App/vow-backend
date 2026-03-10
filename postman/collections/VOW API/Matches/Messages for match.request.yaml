@@ -1,0 +1,6 @@
+$kind: http-request
+name: Messages for match
+description: "Liste les messages d'un match (pagination : limit, cursor)."
+url: "{{api_url}}/matches/{{match_id}}/messages?limit=20"
+method: GET
+order: 2000

@@ -22,13 +22,14 @@ pub struct Media {
 
 impl From<DomainMedia> for Media {
     fn from(m: DomainMedia) -> Self {
+        let blur_rate_f64: f64 = m.blur_rate.try_into().unwrap_or(0.0);
         Media {
             id: m.id,
             user_id: m.user_id,
             url: m.url,
             type_: format!("{:?}", m.type_).to_lowercase(),
             is_validated: m.is_validated,
-            blur_rate: m.blur_rate,
+            blur_rate: blur_rate_f64,
             position: m.position,
             created_at: m.created_at,
             updated_at: m.updated_at,

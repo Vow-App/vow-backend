@@ -1,0 +1,17 @@
+$kind: http-request
+name: Subscription by ID
+description: "Récupère un abonnement par son UUID via GraphQL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetSubscription($id: UUID!) { subscription(id: $id) { id userId tier status billingCycle expiresAt createdAt } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000020"
+      }
+    }
+order: 1000

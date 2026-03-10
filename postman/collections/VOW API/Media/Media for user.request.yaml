@@ -1,0 +1,6 @@
+$kind: http-request
+name: Media for user
+description: Liste les médias d'un utilisateur (REST GET /users/:id/media).
+url: "{{api_url}}/users/{{user_id}}/media"
+method: GET
+order: 2000

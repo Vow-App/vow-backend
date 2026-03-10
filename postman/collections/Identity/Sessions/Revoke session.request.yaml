@@ -1,0 +1,8 @@
+$kind: http-request
+name: Revoke session
+description: Supprime une session par son ID (réponse de List sessions).
+url: "{{identity_url}}/auth/sessions/{{session_id}}"
+method: DELETE
+headers:
+  Authorization: "Bearer {{auth_token}}"
+order: 2000

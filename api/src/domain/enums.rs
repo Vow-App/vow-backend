@@ -114,8 +114,9 @@ pub enum ContentType {
     Audio,
 }
 
+/// PostgreSQL type: vow.media_type_enum (result set may report as "media_type_enum" without schema).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.media_type_enum", rename_all = "lowercase")]
+#[sqlx(type_name = "media_type_enum", rename_all = "lowercase")]
 pub enum MediaType {
     Picture,
     Video,

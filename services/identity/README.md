@@ -15,8 +15,9 @@ Le service Identity gère l'authentification et l'autorisation des utilisateurs 
 
 | Variable | Description | Obligatoire |
 |----------|-------------|-------------|
-| `SERVICE_NAME` | Nom du service pour les logs | Oui |
-| `HTTP_ADDR` | Adresse d'écoute HTTP (ex: `0.0.0.0:8080`) | Oui |
+| `SERVICE_NAME` | Nom du service pour les logs | Non (défaut: identity) |
+| `IDENTITY_HTTP_ADDR` | Adresse d'écoute HTTP (ex: `0.0.0.0:8080`). Préféré à `HTTP_ADDR` pour éviter le conflit avec l'API (3000). | Non (défaut: 0.0.0.0:8080) |
+| `HTTP_ADDR` | Utilisé si `IDENTITY_HTTP_ADDR` n'est pas défini | Non |
 | `DATABASE_URL` | URL de connexion PostgreSQL | Oui |
 | `REDIS_URL` | URL de connexion Redis | Oui |
 | `JWT_PRIVATE_KEY` | Clé privée pour signer les JWT | Oui |
@@ -34,9 +35,15 @@ Le service Identity gère l'authentification et l'autorisation des utilisateurs 
 
 ### Authentification
 - `POST /auth/signup` - Inscription d'un nouvel utilisateur
-- `POST /auth/login` - Connexion utilisateur
+- `POST /auth/login` - Connexion utilisateur (valide contre **vow.authentication**)
 - `POST /auth/refresh` - Rafraîchissement du token d'accès
 - `POST /auth/logout` - Déconnexion (invalidation du refresh token)
+
+### Lien avec la BDD
+- **Credentials** : une seule table, **vow.authentication** (`user_id`, `login`, `password_hash`).
+- **Login** : lit `vow.authentication`, vérifie le mot de passe et émet JWT/sessions.
+- **Signup** : crée `vow.users` puis **vow.authentication** (même `login` / `password_hash`).
+- Pour que la vérification fonctionne, `password_hash` doit être un hash **Argon2** avec le même `ARGON2_SECRET_SALT` que dans le .env. Les comptes créés via Signup sont déjà dans ce format.
 
 ### Gestion des sessions
 - `GET /auth/sessions` - Liste des sessions actives de l'utilisateur
@@ -51,6 +58,23 @@ Le service Identity gère l'authentification et l'autorisation des utilisateurs 
 # Depuis la racine du projet
 cargo run -p identity
 ```
+
+**Prérequis** : PostgreSQL (voir `DATABASE_URL`) et **Redis** doivent être accessibles. Sans Redis, Login/Signup/Refresh renvoient **503** avec `{"error": "redis_unavailable"}`.
+
+```bash
+# Exemple : lancer Redis en local (Docker)
+docker run -d -p 6379:6379 redis:alpine
+```
+
+## Dépannage
+
+| Réponse Postman | Cause | Action |
+|-----------------|--------|--------|
+| **503** + `{"error": "redis_unavailable"}` | Redis injoignable | Démarrer Redis (`REDIS_URL`, par défaut `redis://localhost:6379`). |
+| **503** + `{"error": "database_unavailable"}` | PostgreSQL injoignable | Vérifier `DATABASE_URL`, réseau, et que la base est démarrée. |
+| Connexion refusée | Le service Identity ne tourne pas | `cargo run -p identity` depuis la racine (écoute sur le port 8080). |
+
+Tester la readiness : `GET {{identity_url}}/readyz` (retourne 200 si DB et Redis sont OK).
 
 ## Tests
 

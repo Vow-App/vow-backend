@@ -1,0 +1,15 @@
+$kind: http-request
+name: Clear my phone
+description: "Efface le numéro de téléphone de l'utilisateur courant (clear_my_phone_number) en le passant à NULL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation ClearMyPhone { clearMyPhoneNumber { id phoneNumber } }"
+    }
+order: 10000

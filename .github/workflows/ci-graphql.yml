@@ -3,12 +3,6 @@
 name: ci-graphql
 
 on:
-  push:
-    branches: [main, dev, feature/create-src]
-    paths:
-      - 'api/**'
-      - 'db/**'
-      - '.github/workflows/ci-graphql.yml'
   pull_request:
     paths:
       - 'api/**'

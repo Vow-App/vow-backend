@@ -143,15 +143,38 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
 ### Tests
 
 ```bash
-# Tests unitaires
-make test
+# Tests unitaires (workspace complet)
+make test              # alias pour cargo test --workspace
 
-# Tests d'intégration
+# Tests d'intégration (nécessite DB/Redis)
 cargo test --features integration
 
 # Tests de charge (nécessite k6)
 make load-test
 ```
+
+## ✅ CI & qualité
+
+Le repo est livré avec une **CI GitHub Actions** orientée qualité, perfs et sécurité :
+
+- `.github/workflows/ci.yml` — **pipeline principal (push sur main)**  
+  - `lint_test` :  
+    - `cargo fmt --all -- --check`  
+    - `cargo clippy --workspace --all-targets --all-features -- -D warnings`  
+    - `cargo nextest run --workspace` (ou `cargo test --workspace`)  
+    - `cargo llvm-cov … --fail-under-lines 70` (seuil de 70 % de couverture minimale).  
+  - `trivy` : scan de vulnérabilités (OS + libs) avec **échec** si CRITICAL/HIGH.  
+  - `docker_build` : build Docker de **tous les services** (`identity`, `user`, `profile`, `matching`, etc.) avec cache Buildx.  
+  - Optimisation : les push qui ne touchent que la doc (`*.md`) ou `postman/**` ne déclenchent pas ce workflow.
+
+- `.github/workflows/ci-graphql.yml` — **CI GraphQL / DB sur PR**  
+  - `graphql-check` : CI rapide déclenchée quand `api/**` ou `db/**` changent.  
+  - `service-tests` : matrice de tests par package (`api`, `identity`, `user`, `media`, …) avec Postgres + Redis.  
+  - `trivy-api` : scan Trivy ciblé sur le dossier `api/`.
+
+En pratique :
+- **PR** : feedback rapide sur l’API GraphQL + chaque service de manière isolée.  
+- **main** : pipeline complet (tests + coverage + sécurité + build Docker) pour garantir que l’ensemble de la plateforme est sain après merge.
 
 ## 📋 API publique et services
 

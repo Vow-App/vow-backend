@@ -3,6 +3,10 @@ name: ci
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**/*.md'
+      - 'postman/**'
+      - '.postman/**'
 
 permissions:
   contents: read

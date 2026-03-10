@@ -19,8 +19,10 @@ query GetUser($id: UUID!) {
   user(id: $id) {
     id
     email
+    phoneNumber
     isVerified
     accountStatus
+    location
     createdAt
   }
 }
@@ -37,20 +39,116 @@ query GetProfile($userId: UUID!) {
   }
 }
 
-query GetMatch($id: UUID!) {
-  match_(id: $id) {
-    id
-    userOneId
-    userTwoId
-    matchScore
-    createdAt
+query MatchesForUser($userId: UUID!, $first: Int, $after: String) {
+  matchesForUser(userId: $userId, first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        userOneId
+        userTwoId
+        matchScore
+        isDeleted
+        createdAt
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
   }
 }
 ```
 
-## Example mutation
+## Example mutations (CRUD)
+
+### User / Profile
 
 ```graphql
+mutation UpdateMyEmail($email: String!) {
+  updateMyEmail(newEmail: $email) {
+    id
+    email
+    accountStatus
+  }
+}
+
+mutation ClearMyLocation {
+  clearMyLocation {
+    id
+    location
+  }
+}
+
+mutation UpsertProfile($profile: ProfileInput!) {
+  upsertProfile(profile: $profile) {
+    userId
+    fullName
+    bio
+  }
+}
+
+mutation DeleteProfile {
+  deleteProfile {
+    userId
+    fullName
+  }
+}
+```
+
+### Matches / Messages / Media / Subscriptions / Actions
+
+```graphql
+mutation CreateMatch($input: CreateMatchInput!) {
+  createMatch(input: $input) {
+    id
+    userOneId
+    userTwoId
+    matchScore
+  }
+}
+
+mutation DeleteMatch($id: UUID!) {
+  deleteMatch(matchId: $id) {
+    id
+    isDeleted
+  }
+}
+
+mutation SendMessage($input: SendMessageInput!) {
+  sendMessage(input: $input) {
+    id
+    matchId
+    senderId
+    body
+    sentAt
+  }
+}
+
+mutation AddMedia($input: AddMediaInput!) {
+  addMedia(input: $input) {
+    id
+    userId
+    url
+    type
+  }
+}
+
+mutation DeleteMedia($id: UUID!) {
+  deleteMedia(mediaId: $id) {
+    id
+    userId
+  }
+}
+
+mutation DeleteSubscription($id: UUID!) {
+  deleteSubscription(id: $id) {
+    id
+    userId
+    status
+  }
+}
+
 mutation CreateAction($actorId: UUID!, $targetId: UUID!, $actionType: String!, $origin: String!) {
   createAction(
     actorId: $actorId
@@ -66,12 +164,20 @@ mutation CreateAction($actorId: UUID!, $targetId: UUID!, $actionType: String!, $
     createdAt
   }
 }
+
+mutation DeleteAction($id: UUID!) {
+  deleteAction(id: $id) {
+    id
+    actorId
+    targetId
+  }
+}
 ```
 
-Variables (e.g. for `CreateAction`):
+Variables (e.g. pour `CreateAction`) :
 
-- `actionType`: one of `like`, `pass`, `super_like`, `super_message`, `revert`, `delete`, `report`, `block`
-- `origin`: one of `swipe_deck`, `explore`, `top_picks`
+- `actionType` : `like`, `pass`, `super_like`, `super_message`, `revert`, `delete`, `report`, `block`
+- `origin` : `swipe_deck`, `explore`, `top_picks`
 
 ## Pagination
 

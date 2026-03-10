@@ -1,0 +1,22 @@
+$kind: http-request
+name: Edit message by ID
+description: "Édite un message existant (edit_message). Nécessite que senderId = user du JWT."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation EditMessage($input: EditMessageInput!) { editMessage(input: $input) { id body isEdited editHistory editedAt } }",
+      "variables": {
+        "input": {
+          "messageId": "00000000-0000-0000-0000-000000000010",
+          "senderId": "{{user_id}}",
+          "newBody": "Updated message from Postman"
+        }
+      }
+    }
+order: 4000

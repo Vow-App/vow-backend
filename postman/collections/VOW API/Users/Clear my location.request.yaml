@@ -1,0 +1,15 @@
+$kind: http-request
+name: Clear my location
+description: "Efface la localisation de l'utilisateur courant (clear_my_location) en la passant à NULL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation ClearMyLocation { clearMyLocation { id location } }"
+    }
+order: 11000

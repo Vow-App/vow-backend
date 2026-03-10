@@ -44,8 +44,25 @@ pub struct MatchesQuery {
     pub cursor: Option<Uuid>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct MessagesQuery {
+    #[serde(default = "default_limit")]
+    pub limit: i64,
+    pub cursor: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TopPicksQuery {
+    #[serde(default = "default_top_picks_limit")]
+    pub limit: i64,
+}
+
 fn default_limit() -> i64 {
     20
+}
+
+fn default_top_picks_limit() -> i64 {
+    10
 }
 
 /// GET /users/:id
@@ -131,4 +148,96 @@ pub async fn get_media_for_user(
 ) -> Result<Json<serde_json::Value>, AppError> {
     let media = state.services.media.get_media_for_user(user_id).await?;
     Ok(Json(serde_json::to_value(&media).unwrap()))
+}
+
+/// GET /messages/:id
+#[instrument(skip(state))]
+pub async fn get_message_by_id(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let message = state
+        .services
+        .message
+        .get_message(id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("message".into()))?;
+    Ok(Json(serde_json::to_value(&message).unwrap()))
+}
+
+/// GET /matches/:id/messages?limit=20&cursor=<uuid>
+#[instrument(skip(state))]
+pub async fn get_messages_for_match(
+    State(state): State<AppState>,
+    Path(match_id): Path<Uuid>,
+    Query(q): Query<MessagesQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let limit = q.limit.clamp(1, 100);
+    let messages = state
+        .services
+        .message
+        .get_messages_for_match(match_id, limit, q.cursor)
+        .await?;
+    Ok(Json(serde_json::to_value(&messages).unwrap()))
+}
+
+/// GET /subscriptions/:id
+#[instrument(skip(state))]
+pub async fn get_subscription_by_id(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let subscription = state
+        .services
+        .subscription
+        .get_subscription(id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("subscription".into()))?;
+    Ok(Json(serde_json::to_value(&subscription).unwrap()))
+}
+
+/// GET /users/:id/subscription — active subscription for user
+#[instrument(skip(state))]
+pub async fn get_active_subscription_for_user(
+    State(state): State<AppState>,
+    Path(user_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let subscription = state
+        .services
+        .subscription
+        .get_active_for_user(user_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("subscription".into()))?;
+    Ok(Json(serde_json::to_value(&subscription).unwrap()))
+}
+
+/// GET /actions/:id
+#[instrument(skip(state))]
+pub async fn get_action_by_id(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let action = state
+        .services
+        .action
+        .get_action(id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("action".into()))?;
+    Ok(Json(serde_json::to_value(&action).unwrap()))
+}
+
+/// GET /users/:id/top-picks?limit=10
+#[instrument(skip(state))]
+pub async fn get_top_picks_for_user(
+    State(state): State<AppState>,
+    Path(user_id): Path<Uuid>,
+    Query(q): Query<TopPicksQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let limit = q.limit.clamp(1, 50);
+    let top_picks = state
+        .services
+        .support
+        .get_top_picks_for_user(user_id, limit)
+        .await?;
+    Ok(Json(serde_json::to_value(&top_picks).unwrap()))
 }

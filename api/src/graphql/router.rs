@@ -30,8 +30,14 @@ pub fn build_app(schema: ApiSchema, services: Services, pool: PgPool, jwt: Optio
         .route("/users/{id}/profile", get(rest::get_profile_by_user_id))
         .route("/users/{id}/matches", get(rest::get_matches_for_user))
         .route("/users/{id}/media", get(rest::get_media_for_user))
+        .route("/users/{id}/subscription", get(rest::get_active_subscription_for_user))
+        .route("/users/{id}/top-picks", get(rest::get_top_picks_for_user))
         .route("/matches/{id}", get(rest::get_match_by_id))
-        .route("/media/{id}", get(rest::get_media_by_id));
+        .route("/matches/{id}/messages", get(rest::get_messages_for_match))
+        .route("/media/{id}", get(rest::get_media_by_id))
+        .route("/messages/{id}", get(rest::get_message_by_id))
+        .route("/subscriptions/{id}", get(rest::get_subscription_by_id))
+        .route("/actions/{id}", get(rest::get_action_by_id));
     Router::new()
         .route("/", get(api_info))
         .route("/health", get(health_check))

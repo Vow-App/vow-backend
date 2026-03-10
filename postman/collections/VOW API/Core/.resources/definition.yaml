@@ -1,2 +1,3 @@
 $kind: collection
+description: Endpoints de base (info API, health, introspection GraphQL).
 order: 1000

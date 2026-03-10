@@ -1,0 +1,3 @@
+$kind: collection
+description: Profils (profile by user ID, upsert, delete).
+order: 3000

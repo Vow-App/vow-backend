@@ -1,0 +1,17 @@
+$kind: http-request
+name: User by ID
+description: Récupère un utilisateur par son UUID via GraphQL.
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetUser($id: UUID!) { user(id: $id) { id email accountStatus createdAt } }",
+      "variables": {
+        "id": "{{user_id}}"
+      }
+    }
+order: 2000

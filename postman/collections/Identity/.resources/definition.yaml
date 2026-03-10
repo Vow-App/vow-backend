@@ -1,9 +1,2 @@
 $kind: collection
-description: "Service Identity : auth (signup, login, refresh, logout, sessions)
-  et JWKS. Utilise {{identity_url}}."
-auth:
-  - id: ""
-    type: bearer
-    name: bearer auth
-    credentials:
-      token: "{{auth_token}}"
+description: "Service Identity — auth (signup, login, refresh, logout). Récupérer access_token pour {{auth_token}} et tester les requêtes protégées de VOW API / VOW GraphQL API. Variable : {{identity_url}} (ex. http://localhost:8080)."

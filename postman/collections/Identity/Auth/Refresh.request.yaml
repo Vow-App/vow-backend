@@ -1,5 +1,6 @@
 $kind: http-request
-description: Obtenir un nouveau access_token à partir du refresh_token.
+name: Refresh
+description: "Rafraîchit l'access_token à partir du refresh_token. Réponse : nouveau access_token et refresh_token. Mettre à jour auth_token et refresh_token dans l'environnement."
 url: "{{identity_url}}/auth/refresh"
 method: POST
 headers:

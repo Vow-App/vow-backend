@@ -1,0 +1,6 @@
+$kind: http-request
+name: JWKS
+description: Clés publiques pour validation des JWT (utilisées par l'API principale).
+url: "{{identity_url}}/.well-known/jwks.json"
+method: GET
+order: 3000

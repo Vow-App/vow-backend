@@ -1,0 +1,15 @@
+$kind: http-request
+name: Me (current user)
+description: Utilisateur courant (si JWT dans Authorization Bearer {{auth_token}}).
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "{ me { id email accountStatus } }"
+    }
+order: 5000

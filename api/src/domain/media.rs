@@ -1,13 +1,14 @@
 //! vow.media
 
 use chrono::{DateTime, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::domain::MediaType;
 
-/// vow.media (create-data.sql L494-506)
+/// vow.media (create-data.sql L494-506). blur_rate is NUMERIC in Postgres, decoded as Decimal.
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Media {
     pub id: Uuid,
@@ -16,8 +17,8 @@ pub struct Media {
     #[sqlx(rename = "type")]
     pub type_: MediaType,
     pub is_validated: bool,
-    /// numeric in Postgres; stored as f64 for simplicity
-    pub blur_rate: f64,
+    /// NUMERIC in Postgres; use to_f64() or try_into for f64 when needed.
+    pub blur_rate: Decimal,
     pub position: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
@@ -35,7 +36,7 @@ mod tests {
             url: "https://example.com/1.jpg".into(),
             type_: MediaType::Picture,
             is_validated: false,
-            blur_rate: 0.0,
+            blur_rate: Decimal::ZERO,
             position: 0,
             created_at: Utc::now(),
             updated_at: None,

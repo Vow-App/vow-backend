@@ -50,4 +50,22 @@ impl MatchService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn soft_delete_match(
+        &self,
+        match_id: Uuid,
+        requester_id: Uuid,
+    ) -> Result<Match, AppError> {
+        // Ensure the requester is part of the match and that it exists
+        let m = match_repo::get_match_by_id(&self.pool, match_id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("match".to_string()))?;
+        if m.user_one_id != requester_id && m.user_two_id != requester_id {
+            return Err(AppError::Unauthorized);
+        }
+        match_repo::soft_delete_match(&self.pool, match_id, requester_id)
+            .await
+            .map_err(Into::into)
+    }
 }

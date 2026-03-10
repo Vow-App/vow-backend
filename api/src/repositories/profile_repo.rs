@@ -79,3 +79,11 @@ pub async fn upsert_profile(pool: &PgPool, profile: &Profile) -> Result<Profile,
     .fetch_one(pool)
     .await
 }
+
+/// Delete a profile by user_id. Returns the deleted profile if it existed.
+pub async fn delete_profile(pool: &PgPool, user_id: Uuid) -> Result<Profile, sqlx::Error> {
+    sqlx::query_as::<_, Profile>("DELETE FROM vow.profiles WHERE user_id = $1 RETURNING *")
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+}

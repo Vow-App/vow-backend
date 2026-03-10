@@ -1,4 +1,5 @@
 $kind: http-request
+name: API Info
 description: Infos de l'API (nom, graphql, health).
 url: "{{api_url}}/"
 method: GET

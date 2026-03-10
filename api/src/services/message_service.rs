@@ -106,4 +106,21 @@ impl MessageService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn delete_message(
+        &self,
+        message_id: Uuid,
+        requester_id: Uuid,
+    ) -> Result<Message, AppError> {
+        let msg = message_repo::get_message_by_id(&self.pool, message_id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("message".to_string()))?;
+        if msg.sender_id != requester_id {
+            return Err(AppError::Unauthorized);
+        }
+        message_repo::delete_message(&self.pool, message_id)
+            .await
+            .map_err(Into::into)
+    }
 }

@@ -1,0 +1,17 @@
+$kind: http-request
+name: Media for user
+description: Liste les médias d'un utilisateur via GraphQL.
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query MediaForUser($userId: UUID!) { mediaForUser(userId: $userId) { id url type blurRate position } }",
+      "variables": {
+        "userId": "{{user_id}}"
+      }
+    }
+order: 2000

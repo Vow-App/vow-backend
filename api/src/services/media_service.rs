@@ -47,4 +47,21 @@ impl MediaService {
             .await
             .map_err(Into::into)
     }
+
+    pub async fn delete_media(
+        &self,
+        media_id: Uuid,
+        requester_id: Uuid,
+    ) -> Result<Media, AppError> {
+        let media = media_repo::get_media_by_id(&self.pool, media_id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("media".to_string()))?;
+        if media.user_id != requester_id {
+            return Err(AppError::Unauthorized);
+        }
+        media_repo::delete_media(&self.pool, media_id, requester_id)
+            .await
+            .map_err(Into::into)
+    }
 }

@@ -1,0 +1,18 @@
+$kind: http-request
+name: Messages for match (paginated)
+description: "Liste les messages d'un match avec pagination."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query MessagesForMatch($matchId: UUID!, $first: Int) { messagesForMatch(matchId: $matchId, first: $first) { edges { node { id body senderId sentAt } cursor } pageInfo { hasNextPage endCursor } } }",
+      "variables": {
+        "matchId": "{{match_id}}",
+        "first": 20
+      }
+    }
+order: 2000

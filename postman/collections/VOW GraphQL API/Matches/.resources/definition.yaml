@@ -1,0 +1,3 @@
+$kind: collection
+description: Matchs (par ID, liste paginée, suppression).
+order: 4000

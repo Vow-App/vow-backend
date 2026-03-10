@@ -1,0 +1,17 @@
+$kind: http-request
+name: Active subscription for user
+description: "Récupère l'abonnement actif d'un utilisateur (s'il existe)."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query ActiveSubscriptionForUser($userId: UUID!) { activeSubscriptionForUser(userId: $userId) { id userId tier status billingCycle expiresAt createdAt } }",
+      "variables": {
+        "userId": "{{user_id}}"
+      }
+    }
+order: 2000

@@ -129,13 +129,16 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
    ```
 
 5. **Lancer les services**
+   - **API + Identity** (recommandé pour tester l’auth) : ouvrir **deux terminaux** à la racine du projet.
    ```bash
-   # Tous les services
-   cargo run --all
+   # Terminal 1 — API GraphQL (port 3000)
+   cargo run -p api
 
-   # Ou service individuel
+   # Terminal 2 — Identity (port 8080) — Login/Signup/Logout
    cargo run -p identity
    ```
+   - Redis doit être démarré pour Identity (ex. `docker run -d -p 6379:6379 redis:alpine`).
+   - Autres services (optionnels) : `cargo run -p user`, `cargo run -p profile`, etc.
 
 ### Tests
 
@@ -150,7 +153,15 @@ cargo test --features integration
 make load-test
 ```
 
-## 📋 Services et ports
+## 📋 API publique et services
+
+### API publique
+
+- **GraphQL** :  
+  - Endpoint : `POST /graphql` (voir `README_GRAPHQL.md` pour le détail des queries/mutations CRUD : users, profiles, matches, messages, media, subscriptions, actions).  
+  - Playground : `GET /graphql`.  
+- **Identity** : REST sur `:8080` (`/auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/sessions`, …).  
+- **Postman** : voir `postman/README.md` pour l’environnement `VOW Local` et les collections `VOW GraphQL API` + `Identity`.
 
 ### Services applicatifs
 | Service | Port | Description |

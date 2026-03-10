@@ -27,6 +27,7 @@ jsonwebtoken.workspace = true
 headers.workspace = true
 redis.workspace = true
 reqwest.workspace = true
+rust_decimal.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true

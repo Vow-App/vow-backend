@@ -1,0 +1,17 @@
+$kind: http-request
+name: Action by ID
+description: "Récupère une action par son UUID via GraphQL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetAction($id: UUID!) { action(id: $id) { id actorId targetId actionType origin metadata createdAt } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000030"
+      }
+    }
+order: 1000

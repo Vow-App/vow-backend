@@ -1,0 +1,18 @@
+$kind: http-request
+name: Top picks for user
+description: "Top picks (suggestions) pour un utilisateur."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query TopPicks($userId: UUID!, $limit: Int) { topPicksForUser(userId: $userId, limit: $limit) { suggestedUserId suggestedUser { id email } } }",
+      "variables": {
+        "userId": "{{user_id}}",
+        "limit": 10
+      }
+    }
+order: 1000

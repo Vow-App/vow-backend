@@ -1,4 +1,0 @@
-$kind: http-request
-url: "{{messaging_gateway_url}}/readyz"
-method: GET
-order: 3000

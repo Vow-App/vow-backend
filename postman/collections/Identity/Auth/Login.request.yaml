@@ -1,5 +1,6 @@
 $kind: http-request
-description: Connexion. Retourne access_token et refresh_token.
+name: Login
+description: "Connexion (email = login). Réponse : access_token, refresh_token, expires_in. Copier access_token dans auth_token pour tester Me, Update email, Upsert profile, etc."
 url: "{{identity_url}}/auth/login"
 method: POST
 headers:
@@ -8,8 +9,7 @@ body:
   type: text
   content: |-
     {
-      "login": "user@example.com",
-      "password": "secure-password",
-      "device_id": "optional-device-id"
+      "login": "test@example.com",
+      "password": "SecurePassword123!"
     }
 order: 2000

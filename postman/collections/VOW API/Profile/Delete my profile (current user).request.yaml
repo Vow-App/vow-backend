@@ -1,0 +1,15 @@
+$kind: http-request
+name: Delete my profile (current user)
+description: "Supprime le profil de l'utilisateur courant (delete_profile). Nécessite un JWT dans {{auth_token}}."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteProfile { deleteProfile { userId fullName } }"
+    }
+order: 3000

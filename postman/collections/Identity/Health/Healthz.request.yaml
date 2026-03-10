@@ -1,4 +1,0 @@
-$kind: http-request
-url: "{{identity_url}}/healthz"
-method: GET
-order: 1000

@@ -1,0 +1,17 @@
+$kind: http-request
+name: Match by ID
+description: "Récupère un match par son UUID via GraphQL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetMatch($id: UUID!) { match(id: $id) { id userOneId userTwoId matchScore isDeleted createdAt updatedAt } }",
+      "variables": {
+        "id": "{{match_id}}"
+      }
+    }
+order: 1000

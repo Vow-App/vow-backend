@@ -1,0 +1,3 @@
+$kind: collection
+description: Sessions actives (liste, révoquer). Nécessite Bearer {{auth_token}}.
+order: 3000

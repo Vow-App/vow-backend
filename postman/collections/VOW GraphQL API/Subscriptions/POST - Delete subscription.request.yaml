@@ -1,0 +1,18 @@
+$kind: http-request
+name: Delete subscription by ID
+description: "Supprime un abonnement (delete_subscription). Seul le propriétaire peut supprimer."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteSubscription($id: UUID!) { deleteSubscription(id: $id) { id userId tier status billingCycle } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000020"
+      }
+    }
+order: 3000

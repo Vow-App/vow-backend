@@ -36,3 +36,23 @@ pub async fn create(
     .await?;
     Ok(row)
 }
+
+/// Delete an action by id and actor. Returns the deleted action.
+pub async fn delete_action(
+    pool: &PgPool,
+    id: Uuid,
+    actor_id: Uuid,
+) -> Result<Action, sqlx::Error> {
+    let row = sqlx::query_as::<_, Action>(
+        r#"
+        DELETE FROM vow.actions
+        WHERE id = $1 AND actor_id = $2
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .bind(actor_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}

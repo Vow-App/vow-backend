@@ -1,0 +1,6 @@
+$kind: http-request
+name: Ready Check
+description: Readiness (base de données, Redis).
+url: "{{identity_url}}/readyz"
+method: GET
+order: 2000

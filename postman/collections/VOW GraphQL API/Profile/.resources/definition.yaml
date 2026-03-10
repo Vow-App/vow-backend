@@ -1,0 +1,3 @@
+$kind: collection
+description: Profils (lecture, upsert, suppression).
+order: 3000

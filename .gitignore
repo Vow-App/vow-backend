@@ -8,6 +8,9 @@ Cargo.lock
 .vscode/
 .idea/
 
+# Identity dev JWT key (generated locally)
+services/identity/dev-jwt-key.pem
+
 # sqlx
 sqlx-data.json
 .sqlx/

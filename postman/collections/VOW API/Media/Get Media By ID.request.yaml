@@ -1,5 +1,0 @@
-$kind: http-request
-description: Récupère un média par son UUID. 404 si non trouvé.
-url: "{{api_url}}/media/{{media_id}}"
-method: GET
-order: 1000

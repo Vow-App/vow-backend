@@ -1,0 +1,18 @@
+$kind: http-request
+name: Delete message by ID
+description: "Supprime un message (delete_message). senderId doit être l'utilisateur courant."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation DeleteMessage($id: UUID!) { deleteMessage(messageId: $id) { id matchId senderId body isEdited } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000010"
+      }
+    }
+order: 5000

@@ -1,0 +1,21 @@
+$kind: http-request
+name: Create action (actor → target)
+description: "Crée une action (like, pass, super_like, etc.) entre deux utilisateurs."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation CreateAction($actorId: UUID!, $targetId: UUID!, $actionType: String!, $origin: String!) { createAction(actorId: $actorId, targetId: $targetId, actionType: $actionType, origin: $origin) { id actorId targetId actionType origin createdAt } }",
+      "variables": {
+        "actorId": "{{user_id}}",
+        "targetId": "00000000-0000-0000-0000-000000000002",
+        "actionType": "like",
+        "origin": "swipe_deck"
+      }
+    }
+order: 2000

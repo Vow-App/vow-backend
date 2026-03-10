@@ -1,0 +1,15 @@
+$kind: http-request
+name: Clear my email
+description: "Efface l'email de l'utilisateur courant (clear_my_email) en le passant à NULL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation ClearMyEmail { clearMyEmail { id email } }"
+    }
+order: 6000

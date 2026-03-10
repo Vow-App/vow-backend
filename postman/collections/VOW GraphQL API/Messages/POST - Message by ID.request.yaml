@@ -1,0 +1,17 @@
+$kind: http-request
+name: Message by ID
+description: "Récupère un message par son UUID via GraphQL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetMessage($id: UUID!) { message(id: $id) { id matchId senderId body contentType isEdited sentAt } }",
+      "variables": {
+        "id": "00000000-0000-0000-0000-000000000010"
+      }
+    }
+order: 1000

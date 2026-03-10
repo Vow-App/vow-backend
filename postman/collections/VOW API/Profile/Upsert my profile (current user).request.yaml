@@ -1,0 +1,30 @@
+$kind: http-request
+name: Upsert my profile (current user)
+description: "Crée ou met à jour le profil de l'utilisateur courant (upsert_profile). Nécessite un JWT dans {{auth_token}}."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: "Bearer {{auth_token}}"
+body:
+  type: text
+  content: |-
+    {
+      "query": "mutation UpsertProfile($profile: ProfileInput!) { upsertProfile(profile: $profile) { userId fullName bio birthDate gender city country height jobTitle company school educationLevel } }",
+      "variables": {
+        "profile": {
+          "fullName": "Jane Doe",
+          "bio": "Hello VOW",
+          "birthDate": "2000-01-01",
+          "gender": "female",
+          "city": "Paris",
+          "country": "FRA",
+          "height": 170,
+          "jobTitle": "Engineer",
+          "company": "VOW",
+          "school": "EPITA",
+          "educationLevel": "bachelor"
+        }
+      }
+    }
+order: 2000

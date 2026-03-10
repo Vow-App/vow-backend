@@ -157,4 +157,171 @@ impl MutationRoot {
             .map_err(|e| e.to_string())?;
         Ok(Action::from(action))
     }
+
+    /// Update the current user's email.
+    async fn update_my_email(&self, ctx: &Context<'_>, new_email: String) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let u = gctx
+            .services
+            .user
+            .update_email(current, new_email)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Update the current user's phone number.
+    async fn update_my_phone_number(
+        &self,
+        ctx: &Context<'_>,
+        new_phone_number: String,
+    ) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let u = gctx
+            .services
+            .user
+            .update_phone_number(current, new_phone_number)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Update the current user's location (WGS84 lat/lon).
+    async fn update_my_location(
+        &self,
+        ctx: &Context<'_>,
+        lat: f64,
+        lon: f64,
+    ) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        // Store as SRID=4326 geography WKT.
+        let wkt = format!("SRID=4326;POINT({} {})", lon, lat);
+        let u = gctx
+            .services
+            .user
+            .update_location(current, Some(wkt))
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Clear the current user's email (set to NULL).
+    async fn clear_my_email(&self, ctx: &Context<'_>) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let u = gctx
+            .services
+            .user
+            .clear_email(current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Clear the current user's phone number (set to NULL).
+    async fn clear_my_phone_number(&self, ctx: &Context<'_>) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let u = gctx
+            .services
+            .user
+            .clear_phone_number(current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Clear the current user's location (set to NULL).
+    async fn clear_my_location(&self, ctx: &Context<'_>) -> Result<User> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let u = gctx
+            .services
+            .user
+            .clear_location(current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(User::from(u))
+    }
+
+    /// Delete current user's profile.
+    async fn delete_profile(&self, ctx: &Context<'_>) -> Result<Profile> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .profile
+            .delete_profile(current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Profile::from(deleted))
+    }
+
+    /// Delete a message (only sender can delete).
+    async fn delete_message(&self, ctx: &Context<'_>, message_id: Uuid) -> Result<Message> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .message
+            .delete_message(message_id, current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Message::from(deleted))
+    }
+
+    /// Delete a media (only owner can delete).
+    async fn delete_media(&self, ctx: &Context<'_>, media_id: Uuid) -> Result<Media> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .media
+            .delete_media(media_id, current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Media::from(deleted))
+    }
+
+    /// Soft delete a match (one of the participants).
+    async fn delete_match(&self, ctx: &Context<'_>, match_id: Uuid) -> Result<Match> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .match_
+            .soft_delete_match(match_id, current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Match::from(deleted))
+    }
+
+    /// Delete a subscription (only owner can delete).
+    async fn delete_subscription(&self, ctx: &Context<'_>, id: Uuid) -> Result<Subscription> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .subscription
+            .delete_subscription(id, current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Subscription::from(deleted))
+    }
+
+    /// Delete an action (only actor can delete).
+    async fn delete_action(&self, ctx: &Context<'_>, id: Uuid) -> Result<Action> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let current = gctx.current_user_id.ok_or("unauthorized")?;
+        let deleted = gctx
+            .services
+            .action
+            .delete_action(id, current)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Action::from(deleted))
+    }
 }

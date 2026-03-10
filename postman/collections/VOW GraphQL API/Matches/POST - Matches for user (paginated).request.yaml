@@ -1,0 +1,19 @@
+$kind: http-request
+name: Matches for user (paginated)
+description: "Liste les matchs d'un utilisateur avec pagination (first, after)."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query MatchesForUser($userId: UUID!, $first: Int, $after: String) { matchesForUser(userId: $userId, first: $first, after: $after) { edges { node { id userOneId userTwoId matchScore createdAt } cursor } pageInfo { hasNextPage endCursor } } }",
+      "variables": {
+        "userId": "{{user_id}}",
+        "first": 10,
+        "after": null
+      }
+    }
+order: 2000

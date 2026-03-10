@@ -7,6 +7,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use redis::AsyncCommands;
 use sqlx::{PgPool, Row};
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::{
@@ -49,7 +50,14 @@ pub async fn signup(
 
     let mut redis_conn = match st.redis.get_multiplexed_async_connection().await {
         Ok(c) => c,
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(e) => {
+            warn!(error = %e, "Redis unavailable");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "redis_unavailable" })),
+            )
+                .into_response();
+        }
     };
 
     let rl_key = format!(
@@ -67,7 +75,14 @@ pub async fn signup(
 
     let mut tx = match st.db.begin().await {
         Ok(t) => t,
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(e) => {
+            warn!(error = %e, "Database unavailable");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "database_unavailable" })),
+            )
+                .into_response();
+        }
     };
 
     let user_id: Uuid =
@@ -80,8 +95,9 @@ pub async fn signup(
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         };
 
+    // Single source of truth for credentials: vow.authentication (used by Login).
     if sqlx::query(
-        "insert into identity.accounts (user_id, login, password_hash) values ($1, $2, $3)",
+        "insert into vow.authentication (user_id, login, password_hash) values ($1, $2, $3)",
     )
     .bind(user_id)
     .bind(&login)
@@ -156,7 +172,14 @@ pub async fn login(
     let ip = get_ip(&headers);
     let mut redis_conn = match st.redis.get_multiplexed_async_connection().await {
         Ok(c) => c,
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(e) => {
+            warn!(error = %e, "Redis unavailable");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "redis_unavailable" })),
+            )
+                .into_response();
+        }
     };
 
     let rl_key = format!(
@@ -167,8 +190,9 @@ pub async fn login(
         return (StatusCode::TOO_MANY_REQUESTS, "rate_limited").into_response();
     }
 
+    // Credentials are stored in vow.authentication (shared with app); Identity validates and issues tokens.
     let row_result =
-        sqlx::query("select user_id, password_hash from identity.accounts where login = $1")
+        sqlx::query("select user_id, password_hash from vow.authentication where login = $1")
             .bind(&req.login)
             .fetch_optional(&st.db)
             .await;
@@ -215,7 +239,14 @@ pub async fn login(
 
     let mut tx = match st.db.begin().await {
         Ok(t) => t,
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(e) => {
+            warn!(error = %e, "Database unavailable");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "database_unavailable" })),
+            )
+                .into_response();
+        }
     };
 
     let sess_id: Uuid = match sqlx::query_scalar(
@@ -279,7 +310,14 @@ pub async fn refresh(
 
     let mut tx = match st.db.begin().await {
         Ok(t) => t,
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(e) => {
+            warn!(error = %e, "Database unavailable");
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "database_unavailable" })),
+            )
+                .into_response();
+        }
     };
 
     let row_result = sqlx::query("select id, session_id, user_id, revoked_at, reuse_detected_at, expires_at from identity.refresh_tokens where token_hash = $1")
@@ -390,5 +428,5 @@ pub async fn logout(
         .execute(&st.db)
         .await;
 
-    StatusCode::NO_CONTENT
+    (StatusCode::OK, Json(serde_json::json!({ "ok": true })))
 }

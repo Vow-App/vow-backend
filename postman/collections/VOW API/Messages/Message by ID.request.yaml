@@ -1,0 +1,6 @@
+$kind: http-request
+name: Message by ID
+description: Récupère un message par son UUID. 404 si non trouvé.
+url: "{{api_url}}/messages/{{message_id}}"
+method: GET
+order: 1000

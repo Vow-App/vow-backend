@@ -1,0 +1,17 @@
+$kind: http-request
+name: Media by ID
+description: "Récupère un média par son UUID via GraphQL."
+url: "{{api_url}}/graphql"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "query": "query GetMedia($id: UUID!) { media(id: $id) { id userId url type blurRate position isValidated createdAt } }",
+      "variables": {
+        "id": "{{media_id}}"
+      }
+    }
+order: 1000

@@ -1,0 +1,6 @@
+$kind: http-request
+name: Active subscription for user
+description: Récupère l'abonnement actif d'un utilisateur (s'il existe). 404 sinon.
+url: "{{api_url}}/users/{{user_id}}/subscription"
+method: GET
+order: 5000

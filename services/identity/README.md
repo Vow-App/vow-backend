@@ -44,6 +44,7 @@ Le service Identity gère l'authentification et l'autorisation des utilisateurs 
 - **Login** : lit `vow.authentication`, vérifie le mot de passe et émet JWT/sessions.
 - **Signup** : crée `vow.users` puis **vow.authentication** (même `login` / `password_hash`).
 - Pour que la vérification fonctionne, `password_hash` doit être un hash **Argon2** avec le même `ARGON2_SECRET_SALT` que dans le .env. Les comptes créés via Signup sont déjà dans ce format.
+- **Seed (insert-data.sql)** : le script `db/insert-data.sql` crée des lignes dans `vow.authentication` avec un hash **MD5** de `local-part(email) || 'vow_salt_2024'`. Au premier login réussi avec ces comptes, Identity accepte encore le MD5, puis **re-hash** automatiquement le mot de passe en Argon2 et met à jour `vow.authentication`. Pour ces users seedés, le mot de passe par défaut recommandé est la partie avant `@` (ex. `user42` pour `user42@gmail.com`).
 
 ### Gestion des sessions
 - `GET /auth/sessions` - Liste des sessions actives de l'utilisateur

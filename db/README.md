@@ -10,6 +10,14 @@ For local Docker Compose, the default `DATABASE_URL` is:
 
 - `postgresql://postgres:postgres@localhost:5432/vow`
 
+## Seed data (insert-data.sql)
+
+`db/insert-data.sql` inserts a demo dataset into the **vow** schema (~1000 users, profiles, matches, messages, etc.). Run it **after** migrations, in the Supabase SQL editor or via `psql`:
+
+- `psql "$DATABASE_URL" -f db/insert-data.sql`
+
+**Note:** The script stores a **MD5-based** `password_hash` in `vow.authentication` (function `hash_password_from_email`). The **Identity** service expects **Argon2** hashes (same `ARGON2_SECRET_SALT` as in .env). To log in via Identity with these users, either re-seed auth via Identity Signup for the emails you need, or replace the hash generation in the script with Argon2 and the same salt.
+
 ## Supabase migrations
 
 Use the Supabase Postgres connection string as `SUPABASE_DATABASE_URL` / `DATABASE_URL`.

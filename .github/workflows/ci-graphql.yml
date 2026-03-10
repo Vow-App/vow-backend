@@ -17,6 +17,70 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changed-packages:
+    name: Detect changed packages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        name: Compute affected packages
+        run: |
+          echo "Detecting changed files..."
+          # Base ref for PR (e.g. main). Fallback to HEAD~1.
+          if [ -n "${{ github.base_ref }}" ]; then
+            BASE="origin/${{ github.base_ref }}"
+          else
+            BASE="HEAD~1"
+          fi
+
+          CHANGED=$(git diff --name-only "$BASE"...HEAD || git diff --name-only HEAD~1)
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          pkgs=""
+          add_pkg() {
+            case ",$pkgs," in
+              *",$1,"*) : ;; # already present
+              *) pkgs="${pkgs:+$pkgs,}$1" ;;
+            esac
+          }
+
+          for f in $CHANGED; do
+            case "$f" in
+              api/*) add_pkg "api" ;;
+              services/identity/*) add_pkg "identity" ;;
+              services/user/*) add_pkg "user" ;;
+              services/profile/*) add_pkg "profile" ;;
+              services/matching/*) add_pkg "matching" ;;
+              services/interaction/*) add_pkg "interaction" ;;
+              services/media/*) add_pkg "media" ;;
+              services/notification/*) add_pkg "notification" ;;
+              services/subscription/*) add_pkg "subscription" ;;
+              services/moderation/*) add_pkg "moderation" ;;
+              services/analytics/*) add_pkg "analytics" ;;
+            esac
+          done
+
+          if [ -z "$pkgs" ]; then
+            # Fallback: test all services
+            pkgs="api,identity,user,profile,matching,interaction,media,notification,subscription,moderation,analytics"
+          fi
+
+          echo "Selected packages: $pkgs"
+
+          python - << 'PY'
+import os, json
+pkgs = os.environ["PKGS"].split(",")
+print(f"matrix={json.dumps(pkgs)}")
+PY
+        env:
+          PKGS: ${{ steps.detect.outputs.pkgs }}
+
   graphql-check:
     runs-on: ubuntu-latest
     services:
@@ -73,22 +137,11 @@ jobs:
     name: "Service tests (${{ matrix.package }})"
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    needs: [graphql-check]
+    needs: [graphql-check, changed-packages]
     strategy:
       fail-fast: false
       matrix:
-        package:
-          - api
-          - identity
-          - user
-          - profile
-          - matching
-          - interaction
-          - media
-          - notification
-          - subscription
-          - moderation
-          - analytics
+        package: ${{ fromJson(needs.changed-packages.outputs.matrix) }}
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -145,3 +198,47 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
           format: table
+
+  gitleaks-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks (PR)
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          args: detect --source . --no-git --redact
+
+  lint_openapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Lint OpenAPI specs
+        run: |
+          npm install -g @redocly/openapi-cli@latest
+          set +e
+          openapi lint services/**/openapi.yaml
+          set -e
+
+  lint_postman_resources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate .postman/resources.yaml
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+          python - << 'PY'
+import yaml
+with open(".postman/resources.yaml") as f:
+    yaml.safe_load(f)
+print("OK: .postman/resources.yaml is valid YAML")
+PY

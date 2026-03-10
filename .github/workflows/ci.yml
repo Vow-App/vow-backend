@@ -103,6 +103,15 @@ jobs:
             echo "cargo-nextest not found, using cargo test for coverage"
             cargo llvm-cov --workspace --fail-under-lines 70
           fi
+      - name: Summary
+        run: |
+          {
+            echo "## CI summary (main)"
+            echo ""
+            echo "- Rust fmt / clippy / tests: **OK**"
+            echo "- Coverage: enforced at 70% minimum (workspace)."
+            echo "- See Trivy, Docker build, Trivy image et Gitleaks jobs ci-dessous pour la sécurité et les images."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   trivy:
     runs-on: ubuntu-latest
@@ -160,3 +169,42 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           push: false
+
+  trivy-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [docker_build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy image scan (api)
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: image
+          image-ref: vow/api:ci
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: table
+          exit-code: '1'
+      - name: Trivy image scan (identity)
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          scan-type: image
+          image-ref: vow/identity:ci
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          format: table
+          exit-code: '1'
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [lint_test]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          args: detect --source . --no-git --redact

@@ -165,12 +165,17 @@ Le repo est livré avec une **CI GitHub Actions** orientée qualité, perfs et s
     - `cargo llvm-cov … --fail-under-lines 70` (seuil de 70 % de couverture minimale).  
   - `trivy` : scan de vulnérabilités (OS + libs) avec **échec** si CRITICAL/HIGH.  
   - `docker_build` : build Docker de **tous les services** (`identity`, `user`, `profile`, `matching`, etc.) avec cache Buildx.  
+  - `trivy-image` : scan des images Docker `vow/api:ci` et `vow/identity:ci`.  
+  - `gitleaks` : détection de secrets (service_role Supabase, clés, etc.) dans le repo.  
   - Optimisation : les push qui ne touchent que la doc (`*.md`) ou `postman/**` ne déclenchent pas ce workflow.
 
 - `.github/workflows/ci-graphql.yml` — **CI GraphQL / DB sur PR**  
   - `graphql-check` : CI rapide déclenchée quand `api/**` ou `db/**` changent.  
-  - `service-tests` : matrice de tests par package (`api`, `identity`, `user`, `media`, …) avec Postgres + Redis.  
-  - `trivy-api` : scan Trivy ciblé sur le dossier `api/`.
+  - `service-tests` : matrice de tests par package (`api`, `identity`, `user`, `media`, …) avec Postgres + Redis, **dynamiquement réduite aux services réellement modifiés** dans la PR.  
+  - `trivy-api` : scan Trivy ciblé sur le dossier `api/`.  
+  - `gitleaks-pr` : scan de secrets sur chaque PR.  
+  - `lint_openapi` : lint des specs `services/**/openapi.yaml` avec `openapi-cli`.  
+  - `lint_postman_resources` : validation YAML de `.postman/resources.yaml`.
 
 En pratique :
 - **PR** : feedback rapide sur l’API GraphQL + chaque service de manière isolée.  

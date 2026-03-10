@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,6 +18,7 @@ env:
 jobs:
   lint_test:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -99,6 +103,9 @@ jobs:
 
   trivy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [lint_test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
       - name: Trivy filesystem scan
@@ -108,9 +115,14 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
           format: table
+          vuln-type: 'os,library'
+          exit-code: '1'
 
   docker_build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [lint_test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:

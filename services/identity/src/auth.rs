@@ -222,7 +222,27 @@ pub async fn login(
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
 
-    let ok = security::verify_password(&st.cfg, &req.password, &password_hash).unwrap_or_default();
+    // Support both Argon2 (native Identity hashes) and legacy MD5 hashes from db/insert-data.sql.
+    // For seeded users created by insert-data.sql, the default password is the local-part of the email (before '@').
+    let ok = if security::is_argon2_hash(&password_hash) {
+        security::verify_password(&st.cfg, &req.password, &password_hash).unwrap_or_default()
+    } else {
+        // Legacy MD5 path: compare with md5(password || 'vow_salt_2024').
+        let expected_md5 = security::legacy_md5_hash_for_seed(&req.password);
+        if expected_md5 == password_hash {
+            // On first successful legacy login, migrate the hash to Argon2 for future logins.
+            if let Ok(new_hash) = security::hash_password(&st.cfg, &req.password) {
+                let _ = sqlx::query("update vow.authentication set password_hash = $1 where user_id = $2")
+                    .bind(&new_hash)
+                    .bind(user_id)
+                    .execute(&st.db)
+                    .await;
+            }
+            true
+        } else {
+            false
+        }
+    };
 
     let _ = sqlx::query(
         "insert into identity.login_attempts (login, ip, success) values ($1, $2::inet, $3)",

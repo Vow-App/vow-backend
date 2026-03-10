@@ -92,12 +92,7 @@ async fn health_check(
 }
 
 async fn playground() -> impl axum::response::IntoResponse {
-    axum::response::Html(
-        r#"<!DOCTYPE html><html><head><title>GraphQL Playground</title></head><body>
-        <p>POST your GraphQL request to <code>/graphql</code></p>
-        <p>Example: <pre>{"query":"{ __typename }"}</pre></p>
-        </body></html>"#.to_string(),
-    )
+    axum::response::Html(include_str!("apollo-sandbox.html"))
 }
 
 async fn graphql_handler(

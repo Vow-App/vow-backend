@@ -72,14 +72,9 @@ jobs:
           fi
 
           echo "Selected packages: $pkgs"
-
-          python - << 'PY'
-import os, json
-pkgs = os.environ["PKGS"].split(",")
-print(f"matrix={json.dumps(pkgs)}")
-PY
-        env:
-          PKGS: ${{ steps.detect.outputs.pkgs }}
+          # Expose as JSON array output for the matrix
+          json="[$(printf '%s\n' "$pkgs" | sed 's/,/","/g;s/^/"/;s/$/"/')]"
+          echo "matrix=$json" >> "$GITHUB_OUTPUT"
 
   graphql-check:
     runs-on: ubuntu-latest

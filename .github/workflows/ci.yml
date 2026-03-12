@@ -2,12 +2,18 @@ name: ci
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
     paths-ignore:
       - '**/*.md'
       - 'postman/**'
       - '.postman/**'
   pull_request:
+    types: [ opened, synchronize, reopened ]
+    branches: [ dev, main ]
+    paths-ignore:
+      - '**/*.md'
+      - 'postman/**'
+      - '.postman/**'
 
 permissions:
   contents: read
@@ -20,6 +26,24 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  pr_start:
+    name: PR (feature/fix)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: PR context
+        run: |
+          BRANCH="${{ github.head_ref }}"
+          TARGET="${{ github.base_ref }}"
+          echo "## PR: \`${BRANCH}\` → \`${TARGET}\`" >> "$GITHUB_STEP_SUMMARY"
+          case "$BRANCH" in
+            feature/*) echo "Branche feature détectée." >> "$GITHUB_STEP_SUMMARY" ;;
+            fix/*)     echo "Branche fix détectée." >> "$GITHUB_STEP_SUMMARY" ;;
+            *)        echo "Branche: \`${BRANCH}\` (convention: \`feature/*\` ou \`fix/*\` pour PR vers dev)." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Pipeline CI (lint_test, trivy, gitleaks, …) lancé sur cette PR." >> "$GITHUB_STEP_SUMMARY"
+
   lint_test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -105,20 +129,25 @@ jobs:
             cargo llvm-cov --workspace --fail-under-lines 70
           fi
       - name: Summary
+        env:
+          CI_BRANCH: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}
         run: |
           {
-            echo "## CI summary (main)"
+            echo "## CI summary ($CI_BRANCH)"
             echo ""
             echo "- Rust fmt / clippy / tests: **OK**"
             echo "- Coverage: enforced at 70% minimum (workspace)."
-            echo "- See Trivy, Docker build, Trivy image et Gitleaks jobs ci-dessous pour la sécurité et les images."
+            if [ "$CI_BRANCH" = "main" ]; then
+              echo "- Trivy, Docker build, Trivy image and Gitleaks run below for security and images."
+            else
+              echo "- Trivy (FS) and Gitleaks run below. Docker build and Trivy image run only on **main**."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   trivy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [lint_test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
       - name: Trivy filesystem scan
@@ -135,7 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [lint_test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -175,7 +204,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [docker_build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
       - name: Trivy image scan (api)

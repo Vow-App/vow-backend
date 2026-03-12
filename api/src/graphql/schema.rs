@@ -14,8 +14,8 @@ pub type ApiSchema = Schema<QueryRoot, MutationRoot, EmptySubscription>;
 
 pub fn build_schema(services: Services) -> ApiSchema {
     Schema::build(
-        QueryRoot::default(),
-        MutationRoot::default(),
+        QueryRoot,
+        MutationRoot,
         EmptySubscription,
     )
     .data(DataLoader::new(

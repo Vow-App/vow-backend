@@ -155,31 +155,39 @@ make load-test
 
 ## ✅ CI & qualité
 
-Le repo est livré avec une **CI GitHub Actions** orientée qualité, perfs et sécurité :
+### Modèle de branches (main / dev / feature-fix)
 
-- `.github/workflows/ci.yml` — **pipeline principal (push sur main)**  
-  - `lint_test` :  
-    - `cargo fmt --all -- --check`  
-    - `cargo clippy --workspace --all-targets --all-features -- -D warnings`  
-    - `cargo nextest run --workspace` (ou `cargo test --workspace`)  
-    - `cargo llvm-cov … --fail-under-lines 70` (seuil de 70 % de couverture minimale).  
-  - `trivy` : scan de vulnérabilités (OS + libs) avec **échec** si CRITICAL/HIGH.  
-  - `docker_build` : build Docker de **tous les services** (`identity`, `user`, `profile`, `matching`, etc.) avec cache Buildx.  
-  - `trivy-image` : scan des images Docker `vow/api:ci` et `vow/identity:ci`.  
-  - `gitleaks` : détection de secrets (service_role Supabase, clés, etc.) dans le repo.  
-  - Optimisation : les push qui ne touchent que la doc (`*.md`) ou `postman/**` ne déclenchent pas ce workflow.
+- **main** : production-ready ; déploiement ou release. Ne reçoit que des PR depuis `dev`.
+- **dev** : branche d'intégration. Les branches `feature/*` et `fix/*` sont mergées ici via PR.
+- **feature/xxx**, **fix/xxx** : branches éphémères (ex. `feature/match-algo`, `fix/login-redirect`), supprimées après merge.
 
-- `.github/workflows/ci-graphql.yml` — **CI GraphQL / DB sur PR**  
-  - `graphql-check` : CI rapide déclenchée quand `api/**` ou `db/**` changent.  
-  - `service-tests` : matrice de tests par package (`api`, `identity`, `user`, `media`, …) avec Postgres + Redis, **dynamiquement réduite aux services réellement modifiés** dans la PR.  
-  - `trivy-api` : scan Trivy ciblé sur le dossier `api/`.  
-  - `gitleaks-pr` : scan de secrets sur chaque PR.  
-  - `lint_openapi` : lint des specs `services/**/openapi.yaml` avec `openapi-cli`.  
-  - `lint_postman_resources` : validation YAML de `.postman/resources.yaml`.
+Le workflow principal (`ci.yml`) tourne sur **push** et **pull_request** vers `dev` et `main`. Les jobs lourds (Docker build, scan d'images) ne tournent que lorsque la cible est **main**.
 
-En pratique :
-- **PR** : feedback rapide sur l’API GraphQL + chaque service de manière isolée.  
-- **main** : pipeline complet (tests + coverage + sécurité + build Docker) pour garantir que l’ensemble de la plateforme est sain après merge.
+### Pipeline principal — `.github/workflows/ci.yml`
+
+Déclenché sur **push** et **pull_request** vers les branches **dev** et **main** (avec `paths-ignore` pour `*.md`, `postman/**`, `.postman/**`).
+
+- **lint_test** (toujours) :
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+  - `cargo nextest run --workspace` (ou `cargo test --workspace`)
+  - `cargo llvm-cov … --fail-under-lines 70` (couverture minimale 70 %).
+- **trivy** (toujours) : scan vulnérabilités FS (OS + libs), échec si CRITICAL/HIGH.
+- **gitleaks** (toujours) : détection de secrets dans le repo.
+- **docker_build** et **trivy-image** : **uniquement quand la cible est main** (PR vers main ou push sur main). Build de tous les services + scan des images `vow/api:ci` et `vow/identity:ci`.
+
+### Branch protection (recommandé, à configurer dans GitHub → Settings → Branches)
+
+- **dev** : exiger une PR avant merge ; status checks requis : `lint_test` (et optionnellement `trivy`, `gitleaks`). Optionnel : exiger que la branche soit à jour.
+- **main** : exiger une PR avant merge ; status checks requis : `lint_test`, `trivy`, `gitleaks`, `docker_build`, `trivy-image`. Idéalement : ne merger que des PR depuis `dev`.
+
+### CI GraphQL — `.github/workflows/ci-graphql.yml`
+
+Déclenché manuellement (`workflow_dispatch`) :
+
+- `graphql-check` : fmt, clippy, tests workspace.
+- `service-tests` : matrice par package affecté (api, identity, user, …).
+- `trivy-api`, `gitleaks-pr`, `lint_openapi`, `lint_postman_resources`.
 
 ## 📋 API publique et services
 
@@ -305,10 +313,10 @@ Le projet utilise GitHub Actions pour :
 ### Processus de développement
 
 1. **Fork** le repository
-2. **Créer une branche** : `git checkout -b feature/nouvelle-fonctionnalite`
+2. **Créer une branche** : `git checkout -b feature/nouvelle-fonctionnalite` (ou `fix/xxx` pour un correctif).
 3. **Commiter** : `git commit -m 'Ajout nouvelle fonctionnalité'`
 4. **Push** : `git push origin feature/nouvelle-fonctionnalite`
-5. **Créer une PR** avec description détaillée
+5. **Ouvrir une PR vers `dev`** (ou vers `main` si release depuis `dev`) avec description détaillée.
 
 ### Standards de code
 

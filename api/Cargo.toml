@@ -33,3 +33,5 @@ rust_decimal.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 tower = "0.5"
+rsa = "0.9"
+rand = "0.8"

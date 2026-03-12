@@ -30,3 +30,6 @@ hmac.workspace = true
 rsa = { version = "0.9", features = ["pem"] }
 hex = "0.4"
 md5 = "0.7"
+
+[dev-dependencies]
+tempfile = "3"

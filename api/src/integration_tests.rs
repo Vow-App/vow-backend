@@ -9,7 +9,7 @@ use crate::graphql::schema;
 use crate::repositories;
 use crate::services::{
     ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
-    UserService,
+    SupportService, UserService,
 };
 use crate::test_helpers;
 use async_graphql::dataloader::DataLoader;
@@ -63,6 +63,10 @@ async fn user_repo_get_users_by_ids_empty() {
         return;
     };
     let r = repositories::user_repo::get_users_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+    let r = repositories::user_repo::get_users_by_ids(&pool, &[Uuid::nil()])
         .await
         .unwrap();
     assert!(r.is_empty());
@@ -151,6 +155,18 @@ async fn profile_repo_get_missing_and_empty() {
         .await
         .unwrap();
     assert!(r.is_empty());
+    assert!(repositories::profile_repo::get_app_settings(&pool, Uuid::nil())
+        .await
+        .unwrap()
+        .is_none());
+    assert!(repositories::profile_repo::get_habits(&pool, Uuid::nil())
+        .await
+        .unwrap()
+        .is_none());
+    assert!(repositories::profile_repo::get_discovery_filters(&pool, Uuid::nil())
+        .await
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]
@@ -161,6 +177,7 @@ async fn profile_service_get_missing_and_empty() {
     let svc = ProfileService::new(pool);
     assert!(svc.get_profile(Uuid::nil()).await.unwrap().is_none());
     assert!(svc.get_profiles(&[]).await.unwrap().is_empty());
+    assert!(svc.get_profiles(&[Uuid::nil()]).await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -176,6 +193,15 @@ async fn match_repo_get_missing_and_empty() {
         .await
         .unwrap();
     assert!(r.is_empty());
+    let with_cursor = repositories::match_repo::get_matches_for_user(
+        &pool,
+        Uuid::nil(),
+        5,
+        Some(Uuid::nil()),
+    )
+    .await
+    .unwrap();
+    assert!(with_cursor.is_empty());
 }
 
 #[tokio::test]
@@ -186,11 +212,17 @@ async fn match_service_get_missing_empty_and_list() {
     let svc = MatchService::new(pool);
     assert!(svc.get_match(Uuid::nil()).await.unwrap().is_none());
     assert!(svc.get_matches(&[]).await.unwrap().is_empty());
+    assert!(svc.get_matches(&[Uuid::nil()]).await.unwrap().is_empty());
     let list = svc
         .get_matches_for_user(Uuid::nil(), 10, None)
         .await
         .unwrap();
     assert!(list.is_empty());
+    let list2 = svc
+        .get_matches_for_user(Uuid::nil(), 5, Some(Uuid::nil()))
+        .await
+        .unwrap();
+    assert!(list2.is_empty());
 }
 
 #[tokio::test]
@@ -202,8 +234,32 @@ async fn message_repo_and_service() {
         .await
         .unwrap();
     assert!(r.is_none());
+    let r = repositories::message_repo::get_messages_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+    let with_cursor = repositories::message_repo::get_messages_for_match(
+        &pool,
+        Uuid::nil(),
+        5,
+        Some(Uuid::nil()),
+    )
+    .await
+    .unwrap();
+    assert!(with_cursor.is_empty());
+    let reactions = repositories::message_repo::get_reactions_for_message(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(reactions.is_empty());
     let svc = MessageService::new(pool);
     assert!(svc.get_message(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc.get_messages(&[]).await.unwrap().is_empty());
+    assert!(svc.get_messages(&[Uuid::nil()]).await.unwrap().is_empty());
+    let msgs = svc
+        .get_messages_for_match(Uuid::nil(), 5, Some(Uuid::nil()))
+        .await
+        .unwrap();
+    assert!(msgs.is_empty());
 }
 
 #[tokio::test]
@@ -215,8 +271,17 @@ async fn media_repo_and_service() {
         .await
         .unwrap();
     assert!(r.is_none());
+    let r = repositories::media_repo::get_media_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+    let r = repositories::media_repo::get_media_for_user(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_empty());
     let svc = MediaService::new(pool);
     assert!(svc.get_media(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc.get_media_for_user(Uuid::nil()).await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -228,8 +293,20 @@ async fn subscription_repo_and_service() {
         .await
         .unwrap();
     assert!(r.is_none());
+    let r = repositories::subscription_repo::get_subscriptions_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+    let _ = repositories::subscription_repo::get_subscriptions_by_ids(&pool, &[Uuid::nil()])
+        .await
+        .unwrap();
+    assert!(repositories::subscription_repo::get_active_by_user_id(&pool, Uuid::nil())
+        .await
+        .unwrap()
+        .is_none());
     let svc = SubscriptionService::new(pool);
     assert!(svc.get_subscription(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc.get_active_for_user(Uuid::nil()).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -243,6 +320,32 @@ async fn action_repo_and_service() {
     assert!(r.is_none());
     let svc = ActionService::new(pool);
     assert!(svc.get_action(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn support_repo_and_service() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let top_picks = repositories::support_repo::get_top_picks_for_user(&pool, Uuid::nil(), 10)
+        .await
+        .unwrap();
+    assert!(top_picks.is_empty());
+    let quota = repositories::support_repo::get_daily_quota(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(quota.is_none());
+    let wallet = repositories::support_repo::get_user_wallet(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(wallet.is_none());
+    let blocked = repositories::support_repo::is_blocked(&pool, Uuid::nil(), Uuid::nil())
+        .await
+        .unwrap();
+    assert!(!blocked);
+    let svc = SupportService::new(pool);
+    let picks = svc.get_top_picks_for_user(Uuid::nil(), 10).await.unwrap();
+    assert!(picks.is_empty());
 }
 
 #[tokio::test]

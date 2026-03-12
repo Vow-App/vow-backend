@@ -7,3 +7,32 @@ pub async fn test_pool() -> Option<PgPool> {
     let url = std::env::var("DATABASE_URL").ok()?;
     common::db::pg_pool(&url, 2).await.ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn clear_database_url() {
+        std::env::remove_var("DATABASE_URL");
+    }
+
+    #[tokio::test]
+    async fn test_pool_none_when_database_url_missing() {
+        let _g = ENV_LOCK.lock().unwrap();
+        clear_database_url();
+        let pool = test_pool().await;
+        assert!(pool.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_pool_none_when_database_url_invalid() {
+        let _g = ENV_LOCK.lock().unwrap();
+        std::env::set_var("DATABASE_URL", "not-a-valid-url");
+        let pool = test_pool().await;
+        assert!(pool.is_none());
+        clear_database_url();
+    }
+}

@@ -24,3 +24,24 @@ impl Metrics {
         &self.registry
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_creates_registry_with_service_name() {
+        let m = Metrics::new("test-service");
+        // Just ensure we can access the registry and gather without panicking.
+        let reg = m.registry();
+        assert!(reg.gather().is_empty());
+    }
+
+    #[test]
+    fn gather_returns_valid_utf8() {
+        let m = Metrics::new("svc");
+        let text = m.gather();
+        // prometheus encoder always returns UTF-8; for an empty registry this is an empty string.
+        assert!(text.is_empty() || text.contains('#') || text.contains('\n'));
+    }
+}

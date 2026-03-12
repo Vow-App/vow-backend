@@ -22,7 +22,7 @@ struct JwkKey {
     e: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, serde::Serialize)]
 struct AccessClaims {
     sub: String,
     #[allow(dead_code)]

@@ -241,6 +241,12 @@ pub async fn get_top_picks_for_user(
 mod tests {
     use super::*;
     use axum::http::StatusCode;
+    use axum::{routing::get, Router};
+    use tower::util::ServiceExt;
+    use uuid::Uuid;
+
+    use crate::graphql::{router, schema};
+    use crate::test_helpers;
 
     #[test]
     fn app_error_status_all_variants() {
@@ -286,5 +292,205 @@ mod tests {
     #[test]
     fn default_top_picks_limit_value() {
         assert_eq!(default_top_picks_limit(), 10);
+    }
+
+    async fn test_state() -> Option<AppState> {
+        let pool = test_helpers::test_pool().await?;
+        let services = router::make_services(pool.clone());
+        let schema = schema::build_schema(services.clone());
+        Some(AppState {
+            pool,
+            schema,
+            services,
+            jwt: None,
+        })
+    }
+
+    #[tokio::test]
+    async fn get_user_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let app = Router::new()
+            .route("/users/:id", get(get_user_by_id))
+            .with_state(state);
+
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_matches_for_user_empty_ok() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let app = Router::new()
+            .route("/users/:id/matches", get(get_matches_for_user))
+            .with_state(state);
+
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}/matches", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn get_messages_for_match_empty_ok() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let app = Router::new()
+            .route("/matches/:id/messages", get(get_messages_for_match))
+            .with_state(state);
+
+        let req = axum::http::Request::builder()
+            .uri(format!("/matches/{}/messages", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn get_media_for_user_empty_ok() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let app = Router::new()
+            .route("/users/:id/media", get(get_media_for_user))
+            .with_state(state);
+
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}/media", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn get_top_picks_for_user_empty_ok() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let app = Router::new()
+            .route("/users/:id/top-picks", get(get_top_picks_for_user))
+            .with_state(state);
+
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}/top-picks", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn get_profile_by_user_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/users/:id/profile", get(get_profile_by_user_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}/profile", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_match_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/matches/:id", get(get_match_by_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/matches/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_media_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/media/:id", get(get_media_by_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/media/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_message_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/messages/:id", get(get_message_by_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/messages/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_subscription_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/subscriptions/:id", get(get_subscription_by_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/subscriptions/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_active_subscription_for_user_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/users/:id/subscription", get(get_active_subscription_for_user))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/users/{}/subscription", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn get_action_by_id_not_found_returns_404() {
+        let Some(state) = test_state().await else { return };
+        let app = Router::new()
+            .route("/actions/:id", get(get_action_by_id))
+            .with_state(state);
+        let req = axum::http::Request::builder()
+            .uri(format!("/actions/{}", Uuid::nil()))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
     }
 }

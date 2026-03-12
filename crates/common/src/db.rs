@@ -45,9 +45,13 @@ pub async fn pg_pool(database_url: &str, max_connections: u32) -> anyhow::Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn connection_url_without_ssl() {
+        let _g = ENV_LOCK.lock().unwrap();
         std::env::remove_var("SSL_ROOT_CERT");
         assert_eq!(
             connection_url("postgres://localhost/db"),
@@ -57,6 +61,7 @@ mod tests {
 
     #[test]
     fn connection_url_with_ssl_no_question_mark() {
+        let _g = ENV_LOCK.lock().unwrap();
         std::env::set_var("SSL_ROOT_CERT", "/path/to/cert");
         assert_eq!(
             connection_url("postgres://localhost/db"),
@@ -67,6 +72,7 @@ mod tests {
 
     #[test]
     fn connection_url_with_ssl_and_params() {
+        let _g = ENV_LOCK.lock().unwrap();
         std::env::set_var("SSL_ROOT_CERT", "cert.pem");
         assert_eq!(
             connection_url("postgres://localhost/db?sslmode=require"),

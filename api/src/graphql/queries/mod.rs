@@ -40,13 +40,9 @@ impl QueryRoot {
         Ok(user.map(User::from))
     }
 
-    /// Get user by id (via UserLoader — batch).
+    /// Get user by id (via helper; keeps logic centralized).
     async fn user(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<User>> {
-        let loader = ctx
-            .data::<DataLoader<UserLoader>>()
-            .map_err(|e| e.message)?;
-        let user = loader.load_one(id).await.map_err(|e| e.to_string())?;
-        Ok(user.map(User::from))
+        crate::graphql::queries::user_query::user_by_id(ctx, id).await
     }
 
     /// Get profile by user id (via ProfileLoader).

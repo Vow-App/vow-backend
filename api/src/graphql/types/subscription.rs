@@ -1,8 +1,8 @@
 //! GraphQL Subscription type — every column from vow.subscriptions.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Subscription as DomainSubscription;
 
@@ -28,5 +28,32 @@ impl From<DomainSubscription> for Subscription {
             expires_at: s.expires_at,
             created_at: s.created_at,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{BillingCycle, SubscriptionStatus, SubscriptionTier};
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_subscription() {
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        let s = DomainSubscription {
+            id,
+            user_id: Uuid::nil(),
+            tier: SubscriptionTier::Gold,
+            status: SubscriptionStatus::Activated,
+            billing_cycle: BillingCycle::Monthly,
+            expires_at: now,
+            created_at: now,
+        };
+        let gql: Subscription = s.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.tier, "gold");
+        assert_eq!(gql.status, "activated");
+        assert_eq!(gql.billing_cycle, "monthly");
     }
 }

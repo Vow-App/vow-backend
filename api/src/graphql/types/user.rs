@@ -1,11 +1,11 @@
 //! GraphQL User type — every column from vow.users.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
-use crate::domain::User as DomainUser;
 use crate::domain::AccountStatus;
+use crate::domain::User as DomainUser;
 
 #[derive(SimpleObject)]
 pub struct User {
@@ -45,5 +45,66 @@ impl From<DomainUser> for User {
             created_at: u.created_at,
             updated_at: u.updated_at,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::AccountStatus;
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_user_activated() {
+        let u = DomainUser {
+            id: Uuid::nil(),
+            email: Some("a@b.com".into()),
+            phone_number: None,
+            is_verified: true,
+            account_status: AccountStatus::Activated,
+            location: None,
+            is_deleted: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        };
+        let gql: User = u.into();
+        assert_eq!(gql.email.as_deref(), Some("a@b.com"));
+        assert!(matches!(gql.account_status, AccountStatusGql::Activated));
+    }
+
+    #[test]
+    fn from_domain_user_banned() {
+        let now = Utc::now();
+        let u = DomainUser {
+            id: Uuid::nil(),
+            email: None,
+            phone_number: None,
+            is_verified: false,
+            account_status: AccountStatus::Banned,
+            location: None,
+            is_deleted: false,
+            created_at: now,
+            updated_at: now,
+        };
+        let gql: User = u.into();
+        assert!(matches!(gql.account_status, AccountStatusGql::Banned));
+    }
+
+    #[test]
+    fn from_domain_user_deleted() {
+        let now = Utc::now();
+        let u = DomainUser {
+            id: Uuid::nil(),
+            email: None,
+            phone_number: None,
+            is_verified: false,
+            account_status: AccountStatus::Deleted,
+            location: None,
+            is_deleted: false,
+            created_at: now,
+            updated_at: now,
+        };
+        let gql: User = u.into();
+        assert!(matches!(gql.account_status, AccountStatusGql::Deleted));
     }
 }

@@ -38,11 +38,7 @@ pub async fn create(
 }
 
 /// Delete an action by id and actor. Returns the deleted action.
-pub async fn delete_action(
-    pool: &PgPool,
-    id: Uuid,
-    actor_id: Uuid,
-) -> Result<Action, sqlx::Error> {
+pub async fn delete_action(pool: &PgPool, id: Uuid, actor_id: Uuid) -> Result<Action, sqlx::Error> {
     let row = sqlx::query_as::<_, Action>(
         r#"
         DELETE FROM vow.actions

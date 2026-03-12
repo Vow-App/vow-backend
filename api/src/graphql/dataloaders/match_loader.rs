@@ -37,3 +37,35 @@ impl Loader<Uuid> for MatchLoader {
         Ok(matches.into_iter().map(|m| (m.id, m)).collect())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn load_returns_empty_map_when_keys_empty() {
+        // Use a MatchService that will never be called because keys is empty.
+        // We can construct it with a dummy pool using PgPool::connect_lazy.
+        let pool = sqlx::PgPool::connect_lazy("postgres://localhost/test").unwrap();
+        let svc = MatchService::new(pool);
+        let loader = MatchLoader::new(svc);
+
+        let keys: Vec<Uuid> = Vec::new();
+        let res = loader.load(&keys).await.unwrap();
+        assert!(res.is_empty());
+    }
+
+    #[tokio::test]
+    async fn load_propagates_error_from_service_as_arc_app_error() {
+        // Use a clearly invalid URL so that get_matches_by_ids will fail,
+        // exercising the error → Arc<AppError> mapping branch.
+        let pool = sqlx::PgPool::connect_lazy("postgres://invalid/test").unwrap();
+        let svc = MatchService::new(pool);
+        let loader = MatchLoader::new(svc);
+
+        let keys = vec![Uuid::new_v4()];
+        let err = loader.load(&keys).await.expect_err("error");
+        // Just ensure we got an AppError wrapped in Arc and not some panic.
+        assert!(matches!(&*err, AppError::Internal(_)));
+    }
+}

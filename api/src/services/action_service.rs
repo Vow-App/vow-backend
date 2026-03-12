@@ -31,12 +31,22 @@ impl ActionService {
         origin: Origin,
         metadata: Option<serde_json::Value>,
     ) -> Result<Action, AppError> {
-        if support_repo::is_blocked(&self.pool, actor_id, target_id).await.map_err(AppError::from)? {
+        if support_repo::is_blocked(&self.pool, actor_id, target_id)
+            .await
+            .map_err(AppError::from)?
+        {
             return Err(AppError::Blocked);
         }
-        action_repo::create(&self.pool, actor_id, target_id, action_type, origin, metadata)
-            .await
-            .map_err(Into::into)
+        action_repo::create(
+            &self.pool,
+            actor_id,
+            target_id,
+            action_type,
+            origin,
+            metadata,
+        )
+        .await
+        .map_err(Into::into)
     }
 
     pub async fn is_blocked(&self, user_id: Uuid, target_id: Uuid) -> Result<bool, AppError> {
@@ -45,11 +55,7 @@ impl ActionService {
             .map_err(Into::into)
     }
 
-    pub async fn delete_action(
-        &self,
-        id: Uuid,
-        requester_id: Uuid,
-    ) -> Result<Action, AppError> {
+    pub async fn delete_action(&self, id: Uuid, requester_id: Uuid) -> Result<Action, AppError> {
         let action = action_repo::get_action_by_id(&self.pool, id)
             .await
             .map_err(AppError::from)?

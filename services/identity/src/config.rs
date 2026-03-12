@@ -54,7 +54,8 @@ impl IdentityConfig {
         let jwt_private_key_pem = if let Ok(path) = std::env::var("JWT_PRIVATE_KEY_FILE") {
             let path = path.trim();
             if std::path::Path::new(path).exists() {
-                std::fs::read_to_string(path).map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE: {}", e))?
+                std::fs::read_to_string(path)
+                    .map_err(|e| anyhow::anyhow!("JWT_PRIVATE_KEY_FILE: {}", e))?
             } else {
                 // Generate a new 2048-bit RSA key and write it for next runs
                 let mut rng = rand::rngs::OsRng;
@@ -112,5 +113,102 @@ impl IdentityConfig {
 
         cfg.validate()?;
         Ok(cfg)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::SocketAddr;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn clear_identity_env() {
+        for (k, _) in std::env::vars() {
+            if k.starts_with("SERVICE_NAME")
+                || k.starts_with("IDENTITY_HTTP_ADDR")
+                || k.starts_with("HTTP_ADDR")
+                || k.starts_with("DATABASE_URL")
+                || k.starts_with("REDIS_URL")
+                || k.starts_with("JWT_PRIVATE_KEY")
+                || k.starts_with("JWT_PRIVATE_KEY_FILE")
+                || k.starts_with("JWT_ISSUER")
+                || k.starts_with("JWT_AUDIENCE")
+                || k.starts_with("ACCESS_TOKEN_TTL_SECONDS")
+                || k.starts_with("REFRESH_TOKEN_TTL_SECONDS")
+                || k.starts_with("ARGON2_SECRET_SALT")
+                || k.starts_with("REFRESH_TOKEN_PEPPER")
+                || k.starts_with("OTEL_EXPORTER_URL")
+                || k.starts_with("RUST_LOG")
+            {
+                std::env::remove_var(k);
+            }
+        }
+    }
+
+    #[test]
+    fn from_env_missing_required_vars_errors() {
+        let _g = ENV_LOCK.lock().unwrap();
+        clear_identity_env();
+        // Only set a subset of required variables to ensure we get an error.
+        std::env::set_var("DATABASE_URL", "postgres://localhost/test");
+        // REDIS_URL is missing, so from_env must fail.
+        let res = IdentityConfig::from_env();
+        assert!(res.is_err());
+        clear_identity_env();
+    }
+
+    #[test]
+    fn from_env_with_inline_private_key_ok() {
+        let _g = ENV_LOCK.lock().unwrap();
+        clear_identity_env();
+
+        std::env::set_var("SERVICE_NAME", "identity-test");
+        std::env::set_var("IDENTITY_HTTP_ADDR", "127.0.0.1:4000");
+        std::env::set_var("DATABASE_URL", "postgres://localhost/testdb");
+        std::env::set_var("REDIS_URL", "redis://localhost/0");
+        std::env::set_var("JWT_PRIVATE_KEY", "dummy-key");
+        std::env::set_var("JWT_ISSUER", "issuer");
+        std::env::set_var("JWT_AUDIENCE", "aud");
+        std::env::set_var("ARGON2_SECRET_SALT", "salt");
+        std::env::set_var("REFRESH_TOKEN_PEPPER", "pepper");
+
+        let cfg = IdentityConfig::from_env().unwrap();
+        assert_eq!(cfg.service_name, "identity-test");
+        assert_eq!(
+            cfg.http_addr,
+            "127.0.0.1:4000".parse::<SocketAddr>().unwrap()
+        );
+        assert_eq!(cfg.database_url, "postgres://localhost/testdb");
+        assert_eq!(cfg.redis_url, "redis://localhost/0");
+        assert_eq!(cfg.jwt_issuer, "issuer");
+        assert_eq!(cfg.jwt_audience, "aud");
+
+        clear_identity_env();
+    }
+
+    #[test]
+    fn from_env_with_private_key_file_existing_ok() {
+        let _g = ENV_LOCK.lock().unwrap();
+        clear_identity_env();
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let key_path = temp_dir.path().join("jwt.pem");
+
+        std::fs::write(&key_path, "dummy-pem").unwrap();
+
+        std::env::set_var("SERVICE_NAME", "identity-test");
+        std::env::set_var("IDENTITY_HTTP_ADDR", "127.0.0.1:4001");
+        std::env::set_var("DATABASE_URL", "postgres://localhost/testdb");
+        std::env::set_var("REDIS_URL", "redis://localhost/0");
+        std::env::set_var("JWT_PRIVATE_KEY_FILE", &key_path);
+        std::env::set_var("ARGON2_SECRET_SALT", "salt");
+        std::env::set_var("REFRESH_TOKEN_PEPPER", "pepper");
+
+        let cfg = IdentityConfig::from_env().unwrap();
+        assert_eq!(cfg.jwt_private_key_pem, "dummy-pem");
+
+        clear_identity_env();
     }
 }

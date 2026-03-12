@@ -30,3 +30,8 @@ async-trait.workspace = true
 reqwest.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
+
+[dev-dependencies]
+tower = { workspace = true }
+rsa = "0.9"
+rand = "0.8"

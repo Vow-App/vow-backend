@@ -69,7 +69,11 @@ impl MutationRoot {
     }
 
     /// Add a reaction to a message.
-    async fn add_reaction(&self, ctx: &Context<'_>, input: AddReactionInput) -> Result<MessageReaction> {
+    async fn add_reaction(
+        &self,
+        ctx: &Context<'_>,
+        input: AddReactionInput,
+    ) -> Result<MessageReaction> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         if gctx.current_user_id != Some(input.user_id) {
             return Err("unauthorized".into());
@@ -189,12 +193,7 @@ impl MutationRoot {
     }
 
     /// Update the current user's location (WGS84 lat/lon).
-    async fn update_my_location(
-        &self,
-        ctx: &Context<'_>,
-        lat: f64,
-        lon: f64,
-    ) -> Result<User> {
+    async fn update_my_location(&self, ctx: &Context<'_>, lat: f64, lon: f64) -> Result<User> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         let current = gctx.current_user_id.ok_or("unauthorized")?;
         // Store as SRID=4326 geography WKT.
@@ -323,5 +322,176 @@ impl MutationRoot {
             .await
             .map_err(|e| e.to_string())?;
         Ok(Action::from(deleted))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_graphql::{EmptySubscription, Request, Schema};
+    use sqlx::PgPool;
+
+    use crate::graphql::context::GraphQLContext;
+    use crate::graphql::router::make_services;
+
+    fn test_schema() -> Schema<crate::graphql::queries::QueryRoot, MutationRoot, EmptySubscription>
+    {
+        Schema::build(
+            crate::graphql::queries::QueryRoot,
+            MutationRoot,
+            EmptySubscription,
+        )
+        .finish()
+    }
+
+    fn test_context(current_user_id: Option<Uuid>) -> GraphQLContext {
+        let pool = PgPool::connect_lazy("postgres://localhost/test").unwrap();
+        let services = make_services(pool);
+        GraphQLContext {
+            request_id: "req".to_string(),
+            trace_id: "trace".to_string(),
+            current_user_id,
+            services,
+        }
+    }
+
+    #[tokio::test]
+    async fn upsert_profile_unauthorized_when_no_user() {
+        let schema = test_schema();
+        let ctx = test_context(None);
+
+        let mutation = r#"
+            mutation {
+              upsertProfile(profile: {
+                fullName: "Alice",
+                bio: "Hi",
+                birthDate: "1990-01-01",
+                gender: "female",
+                city: "Paris",
+                country: "FR",
+                height: 165,
+                jobTitle: "Dev",
+                company: null,
+                school: null,
+                educationLevel: "bachelor"
+              }) {
+                fullName
+              }
+            }
+        "#;
+
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
+        assert!(!resp.errors.is_empty());
+        assert!(resp.errors[0].message.contains("unauthorized"));
+    }
+
+    #[tokio::test]
+    async fn send_message_unauthorized_when_sender_mismatch() {
+        let schema = test_schema();
+        let current_user = Uuid::new_v4();
+        let ctx = test_context(Some(current_user));
+
+        let mutation = format!(
+            r#"
+            mutation {{
+              sendMessage(input: {{
+                matchId: "{}",
+                senderId: "{}",
+                parentMessageId: null,
+                contentType: "text",
+                body: "hello"
+              }}) {{
+                id
+              }}
+            }}
+        "#,
+            Uuid::new_v4(),
+            Uuid::new_v4() // different from current_user
+        );
+
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
+        assert!(!resp.errors.is_empty());
+        assert!(resp.errors[0].message.contains("unauthorized"));
+    }
+
+    #[tokio::test]
+    async fn add_media_invalid_media_type_errors_before_service() {
+        let schema = test_schema();
+        let current_user = Uuid::new_v4();
+        let ctx = test_context(Some(current_user));
+
+        let mutation = format!(
+            r#"
+            mutation {{
+              addMedia(input: {{
+                userId: "{}",
+                url: "https://example.com/x",
+                mediaType: "invalid_type",
+                blurRate: 0.5,
+                position: 1
+              }}) {{
+                id
+              }}
+            }}
+        "#,
+            current_user
+        );
+
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
+        assert!(!resp.errors.is_empty());
+        assert!(resp.errors[0].message.contains("invalid media_type"));
+    }
+
+    #[tokio::test]
+    async fn create_action_invalid_action_type_and_origin() {
+        let schema = test_schema();
+        let current_user = Uuid::new_v4();
+        let ctx = test_context(Some(current_user));
+
+        // Invalid action_type
+        let mutation_invalid_action = format!(
+            r#"
+            mutation {{
+              createAction(
+                actorId: "{}",
+                targetId: "{}",
+                actionType: "unknown",
+                origin: "swipe_deck"
+              ) {{
+                id
+              }}
+            }}
+        "#,
+            current_user,
+            Uuid::new_v4()
+        );
+        let resp = schema
+            .execute(Request::new(mutation_invalid_action).data(ctx.clone()))
+            .await;
+        assert!(!resp.errors.is_empty());
+        assert!(resp.errors[0].message.contains("invalid action_type"));
+
+        // Invalid origin
+        let mutation_invalid_origin = format!(
+            r#"
+            mutation {{
+              createAction(
+                actorId: "{}",
+                targetId: "{}",
+                actionType: "like",
+                origin: "unknown"
+              ) {{
+                id
+              }}
+            }}
+        "#,
+            current_user,
+            Uuid::new_v4()
+        );
+        let resp = schema
+            .execute(Request::new(mutation_invalid_origin).data(test_context(Some(current_user))))
+            .await;
+        assert!(!resp.errors.is_empty());
+        assert!(resp.errors[0].message.contains("invalid origin"));
     }
 }

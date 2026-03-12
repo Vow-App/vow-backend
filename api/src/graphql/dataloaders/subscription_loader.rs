@@ -17,7 +17,9 @@ pub struct SubscriptionLoader {
 
 impl SubscriptionLoader {
     pub fn new(subscription_service: SubscriptionService) -> Self {
-        Self { subscription_service }
+        Self {
+            subscription_service,
+        }
     }
 }
 
@@ -35,5 +37,34 @@ impl Loader<Uuid> for SubscriptionLoader {
             .await
             .map_err(Arc::new)?;
         Ok(subs.into_iter().map(|s| (s.id, s)).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn load_returns_empty_map_when_keys_empty() {
+        // Use a SubscriptionService that will never be called because keys is empty.
+        let pool = sqlx::PgPool::connect_lazy("postgres://localhost/test").unwrap();
+        let svc = SubscriptionService::new(pool);
+        let loader = SubscriptionLoader::new(svc);
+
+        let keys: Vec<Uuid> = Vec::new();
+        let res = loader.load(&keys).await.unwrap();
+        assert!(res.is_empty());
+    }
+
+    #[tokio::test]
+    async fn load_propagates_error_from_service_as_arc_app_error() {
+        // Use an invalid URL so that underlying queries fail, exercising the error path.
+        let pool = sqlx::PgPool::connect_lazy("postgres://invalid/test").unwrap();
+        let svc = SubscriptionService::new(pool);
+        let loader = SubscriptionLoader::new(svc);
+
+        let keys = vec![Uuid::new_v4()];
+        let err = loader.load(&keys).await.expect_err("error");
+        assert!(matches!(&*err, AppError::Internal(_)));
     }
 }

@@ -44,3 +44,57 @@ pub fn load_jwt_keys(cfg: &IdentityConfig) -> anyhow::Result<JwtKeys> {
         jwks: Jwks { keys: vec![jwk] },
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::IdentityConfig;
+    use rsa::pkcs8::EncodePrivateKey;
+    use rsa::RsaPrivateKey;
+    use std::net::SocketAddr;
+
+    fn cfg_with_key(pem: String) -> IdentityConfig {
+        IdentityConfig {
+            service_name: "test".to_string(),
+            http_addr: "127.0.0.1:0".parse::<SocketAddr>().unwrap(),
+            database_url: "postgres://localhost/test".to_string(),
+            redis_url: "redis://localhost/0".to_string(),
+            jwt_private_key_pem: pem,
+            jwt_issuer: "iss".to_string(),
+            jwt_audience: "aud".to_string(),
+            access_token_ttl_seconds: 60,
+            refresh_token_ttl_seconds: 120,
+            argon2_secret_salt: "salt".to_string(),
+            refresh_token_pepper: "pepper".to_string(),
+            otel_exporter_url: None,
+            rust_log: None,
+        }
+    }
+
+    #[test]
+    fn load_jwt_keys_with_valid_rsa_key_succeeds() {
+        let mut rng = rand::rngs::OsRng;
+        let priv_key = RsaPrivateKey::new(&mut rng, 2048).expect("key gen");
+        let pem = priv_key
+            .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
+            .expect("pem")
+            .to_string();
+
+        let cfg = cfg_with_key(pem);
+        let keys = load_jwt_keys(&cfg).expect("keys");
+
+        assert_eq!(keys.jwks.keys.len(), 1);
+        let jwk = &keys.jwks.keys[0];
+        assert_eq!(jwk.kty, "RSA");
+        assert_eq!(jwk.alg, "RS256");
+        assert_eq!(jwk.use_, "sig");
+        assert!(keys.kid.starts_with(&cfg.jwt_issuer));
+    }
+
+    #[test]
+    fn load_jwt_keys_invalid_pem_errors() {
+        let cfg = cfg_with_key("not-a-valid-pem".to_string());
+        let res = load_jwt_keys(&cfg);
+        assert!(res.is_err());
+    }
+}

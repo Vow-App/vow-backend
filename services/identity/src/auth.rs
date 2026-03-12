@@ -232,11 +232,13 @@ pub async fn login(
         if expected_md5 == password_hash {
             // On first successful legacy login, migrate the hash to Argon2 for future logins.
             if let Ok(new_hash) = security::hash_password(&st.cfg, &req.password) {
-                let _ = sqlx::query("update vow.authentication set password_hash = $1 where user_id = $2")
-                    .bind(&new_hash)
-                    .bind(user_id)
-                    .execute(&st.db)
-                    .await;
+                let _ = sqlx::query(
+                    "update vow.authentication set password_hash = $1 where user_id = $2",
+                )
+                .bind(&new_hash)
+                .bind(user_id)
+                .execute(&st.db)
+                .await;
             }
             true
         } else {

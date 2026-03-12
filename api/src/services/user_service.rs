@@ -72,7 +72,9 @@ impl UserService {
 
     /// Clear current user's email (set to NULL).
     pub async fn clear_email(&self, id: Uuid) -> Result<User, AppError> {
-        user_repo::clear_email(&self.pool, id).await.map_err(Into::into)
+        user_repo::clear_email(&self.pool, id)
+            .await
+            .map_err(Into::into)
     }
 
     /// Clear current user's phone number (set to NULL).

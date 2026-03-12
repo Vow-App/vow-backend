@@ -3,23 +3,33 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::{DailyQuota, UserWallet, TopPick};
+use crate::domain::{DailyQuota, TopPick, UserWallet};
 
-pub async fn get_daily_quota(pool: &PgPool, user_id: Uuid) -> Result<Option<DailyQuota>, sqlx::Error> {
+pub async fn get_daily_quota(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> Result<Option<DailyQuota>, sqlx::Error> {
     sqlx::query_as::<_, DailyQuota>("SELECT * FROM vow.daily_quotas WHERE user_id = $1")
         .bind(user_id)
         .fetch_optional(pool)
         .await
 }
 
-pub async fn get_user_wallet(pool: &PgPool, user_id: Uuid) -> Result<Option<UserWallet>, sqlx::Error> {
+pub async fn get_user_wallet(
+    pool: &PgPool,
+    user_id: Uuid,
+) -> Result<Option<UserWallet>, sqlx::Error> {
     sqlx::query_as::<_, UserWallet>("SELECT * FROM vow.user_wallets WHERE user_id = $1")
         .bind(user_id)
         .fetch_optional(pool)
         .await
 }
 
-pub async fn is_blocked(pool: &PgPool, user_id: Uuid, target_id: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn is_blocked(
+    pool: &PgPool,
+    user_id: Uuid,
+    target_id: Uuid,
+) -> Result<bool, sqlx::Error> {
     let row: (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM vow.actions WHERE actor_id = $1 AND target_id = $2 AND action_type = 'block'::vow.action_type_enum)",
     )
@@ -30,7 +40,11 @@ pub async fn is_blocked(pool: &PgPool, user_id: Uuid, target_id: Uuid) -> Result
     Ok(row.0)
 }
 
-pub async fn get_top_picks_for_user(pool: &PgPool, user_id: Uuid, limit: i64) -> Result<Vec<TopPick>, sqlx::Error> {
+pub async fn get_top_picks_for_user(
+    pool: &PgPool,
+    user_id: Uuid,
+    limit: i64,
+) -> Result<Vec<TopPick>, sqlx::Error> {
     sqlx::query_as::<_, TopPick>(
         "SELECT * FROM vow.top_picks WHERE user_id = $1 ORDER BY created_at DESC NULLS LAST LIMIT $2",
     )

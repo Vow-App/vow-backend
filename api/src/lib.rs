@@ -8,3 +8,9 @@ pub mod repositories;
 pub mod rest;
 pub mod services;
 pub mod state;
+
+#[cfg(test)]
+mod test_helpers;
+
+#[cfg(test)]
+mod integration_tests;

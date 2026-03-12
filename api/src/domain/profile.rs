@@ -6,10 +6,10 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::domain::{
-    EducationLevel, Gender, AppSettingsLanguage, PersonalityType, CommunicationPref,
-    LoveLanguage, VideoGame, ZodiacSign, RelationshipIntent, RelationshipType,
-    SexualOrientation, FamilyPlan, InterestedIn, Smoking, Drinking, Sport,
-    MeasurementUnit, DistanceUnit, AutoplayVideo, AppSettingsThemeMode,
+    AppSettingsLanguage, AppSettingsThemeMode, AutoplayVideo, CommunicationPref, DistanceUnit,
+    Drinking, EducationLevel, FamilyPlan, Gender, InterestedIn, LoveLanguage, MeasurementUnit,
+    PersonalityType, RelationshipIntent, RelationshipType, SexualOrientation, Smoking, Sport,
+    VideoGame, ZodiacSign,
 };
 
 /// vow.profiles (create-data.sql L558-578)
@@ -136,9 +136,9 @@ mod tests {
             job_title: None,
             company: None,
             school: None,
-    education_level: Some(EducationLevel::Bachelor),
-    spoken_languages: Some(vec!["en".to_string()]),
-    interests: None,
+            education_level: Some(EducationLevel::Bachelor),
+            spoken_languages: Some(vec!["en".to_string()]),
+            interests: None,
         };
         let j = serde_json::to_string(&p).unwrap();
         let _: Profile = serde_json::from_str(&j).unwrap();

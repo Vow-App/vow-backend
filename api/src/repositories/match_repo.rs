@@ -16,10 +16,12 @@ pub async fn get_matches_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Match
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let rows = sqlx::query_as::<_, Match>("SELECT * FROM vow.matches WHERE id = ANY($1) AND is_deleted = false")
-        .bind(ids)
-        .fetch_all(pool)
-        .await?;
+    let rows = sqlx::query_as::<_, Match>(
+        "SELECT * FROM vow.matches WHERE id = ANY($1) AND is_deleted = false",
+    )
+    .bind(ids)
+    .fetch_all(pool)
+    .await?;
     let map: std::collections::HashMap<Uuid, Match> = rows.into_iter().map(|m| (m.id, m)).collect();
     Ok(ids.iter().filter_map(|id| map.get(id).cloned()).collect())
 }

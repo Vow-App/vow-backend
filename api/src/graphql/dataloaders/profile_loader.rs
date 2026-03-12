@@ -37,3 +37,32 @@ impl Loader<Uuid> for ProfileLoader {
         Ok(profiles.into_iter().map(|p| (p.user_id, p)).collect())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn load_returns_empty_map_when_keys_empty() {
+        // Use a ProfileService that will never be called because keys is empty.
+        let pool = sqlx::PgPool::connect_lazy("postgres://localhost/test").unwrap();
+        let svc = ProfileService::new(pool);
+        let loader = ProfileLoader::new(svc);
+
+        let keys: Vec<Uuid> = Vec::new();
+        let res = loader.load(&keys).await.unwrap();
+        assert!(res.is_empty());
+    }
+
+    #[tokio::test]
+    async fn load_propagates_error_from_service_as_arc_app_error() {
+        // Use an invalid URL so that underlying queries fail, exercising the error path.
+        let pool = sqlx::PgPool::connect_lazy("postgres://invalid/test").unwrap();
+        let svc = ProfileService::new(pool);
+        let loader = ProfileLoader::new(svc);
+
+        let keys = vec![Uuid::new_v4()];
+        let err = loader.load(&keys).await.expect_err("error");
+        assert!(matches!(&*err, AppError::Internal(_)));
+    }
+}

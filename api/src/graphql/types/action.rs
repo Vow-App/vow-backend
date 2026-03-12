@@ -1,8 +1,8 @@
 //! GraphQL Action type — every column from vow.actions.
 
 use async_graphql::*;
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::domain::Action as DomainAction;
 
@@ -28,5 +28,30 @@ impl From<DomainAction> for Action {
             metadata: a.metadata.and_then(|v| serde_json::to_string(&v).ok()),
             created_at: a.created_at,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{ActionType, Origin};
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_action() {
+        let id = Uuid::new_v4();
+        let a = DomainAction {
+            id,
+            actor_id: Uuid::nil(),
+            target_id: Uuid::nil(),
+            action_type: ActionType::Like,
+            origin: Origin::SwipeDeck,
+            metadata: None,
+            created_at: Some(Utc::now()),
+        };
+        let gql: Action = a.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.action_type, "like");
+        assert_eq!(gql.origin, "swipedeck");
     }
 }

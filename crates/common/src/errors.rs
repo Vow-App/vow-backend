@@ -53,3 +53,51 @@ impl IntoResponse for AppError {
         (status, Json(body)).into_response()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_response_validation() {
+        let e = AppError::Validation("invalid input".to_string());
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn error_response_unauthorized() {
+        let e = AppError::Unauthorized;
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn error_response_not_found() {
+        let e = AppError::NotFound;
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn error_response_conflict() {
+        let e = AppError::Conflict("duplicate".to_string());
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::CONFLICT);
+    }
+
+    #[test]
+    fn error_response_internal() {
+        let e = AppError::Internal(anyhow::anyhow!("db error"));
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    #[test]
+    fn error_response_parts() {
+        let e = AppError::Validation("msg".to_string());
+        let res = e.into_response();
+        let (parts, _body) = res.into_parts();
+        assert_eq!(parts.status, StatusCode::BAD_REQUEST);
+    }
+}

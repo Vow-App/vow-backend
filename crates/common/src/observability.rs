@@ -45,3 +45,19 @@ pub fn init_tracing(
 pub fn shutdown_tracing() {
     global::shutdown_tracer_provider();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn init_tracing_without_otel_exporter_url_ok() {
+        let res = init_tracing("svc", None, Some("info"));
+        assert!(res.is_ok());
+        shutdown_tracing();
+    }
+
+    // OTEL exporter path is exercised indirectly in integration environments where a Tokio
+    // runtime is available. In unit tests we only validate the non-OTEL branch to avoid
+    // requiring a global runtime in-process.
+}

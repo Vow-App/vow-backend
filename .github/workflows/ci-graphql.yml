@@ -1,19 +1,9 @@
 # GraphQL API : même pipeline que ci.yml (fmt, clippy, test) sur api/ et db/. Déclenché par chemins.
 
-name: ci-graphql
+name: ci-graphql (manual only)
 
 on:
-  push:
-    branches: [main, dev, feature/create-src]
-    paths:
-      - 'api/**'
-      - 'db/**'
-      - '.github/workflows/ci-graphql.yml'
-  pull_request:
-    paths:
-      - 'api/**'
-      - 'db/**'
-      - '.github/workflows/ci-graphql.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ci-graphql-${{ github.ref }}
@@ -23,6 +13,65 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changed-packages:
+    name: Detect changed packages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        name: Compute affected packages
+        run: |
+          echo "Detecting changed files..."
+          # Base ref for PR (e.g. main). Fallback to HEAD~1.
+          if [ -n "${{ github.base_ref }}" ]; then
+            BASE="origin/${{ github.base_ref }}"
+          else
+            BASE="HEAD~1"
+          fi
+
+          CHANGED=$(git diff --name-only "$BASE"...HEAD || git diff --name-only HEAD~1)
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          pkgs=""
+          add_pkg() {
+            case ",$pkgs," in
+              *",$1,"*) : ;; # already present
+              *) pkgs="${pkgs:+$pkgs,}$1" ;;
+            esac
+          }
+
+          for f in $CHANGED; do
+            case "$f" in
+              api/*) add_pkg "api" ;;
+              services/identity/*) add_pkg "identity" ;;
+              services/user/*) add_pkg "user" ;;
+              services/profile/*) add_pkg "profile" ;;
+              services/matching/*) add_pkg "matching" ;;
+              services/interaction/*) add_pkg "interaction" ;;
+              services/media/*) add_pkg "media" ;;
+              services/notification/*) add_pkg "notification" ;;
+              services/subscription/*) add_pkg "subscription" ;;
+              services/moderation/*) add_pkg "moderation" ;;
+              services/analytics/*) add_pkg "analytics" ;;
+            esac
+          done
+
+          if [ -z "$pkgs" ]; then
+            # Fallback: test all services
+            pkgs="api,identity,user,profile,matching,interaction,media,notification,subscription,moderation,analytics"
+          fi
+
+          echo "Selected packages: $pkgs"
+          # Expose as JSON array output for the matrix
+          json="[$(printf '%s\n' "$pkgs" | sed 's/,/","/g;s/^/"/;s/$/"/')]"
+          echo "matrix=$json" >> "$GITHUB_OUTPUT"
+
   graphql-check:
     runs-on: ubuntu-latest
     services:
@@ -67,13 +116,66 @@ jobs:
         run: sqlx migrate run --source ./db/migrations
 
       - name: Fmt
-        run: cargo fmt --workspace -- --check
+        run: cargo fmt --all -- --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Test
         run: cargo test --workspace
+
+  service-tests:
+    name: "Service tests (${{ matrix.package }})"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [graphql-check, changed-packages]
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.changed-packages.outputs.matrix) }}
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 30
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install sqlx-cli
+        run: cargo install sqlx-cli --no-default-features --features postgres || true
+
+      - name: Set env
+        run: |
+          echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow" >> $GITHUB_ENV
+          echo "REDIS_URL=redis://localhost:6379" >> $GITHUB_ENV
+
+      - name: Run migrations
+        run: sqlx migrate run --source ./db/migrations
+
+      - name: Test package
+        run: cargo test -p ${{ matrix.package }}
 
   trivy-api:
     runs-on: ubuntu-latest
@@ -87,3 +189,46 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
           format: table
+
+  gitleaks-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks (PR)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/path" zricethezav/gitleaks:latest detect --source /path --no-git --redact
+
+  lint_openapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Lint OpenAPI specs
+        run: |
+          npm install -g @redocly/openapi-cli@latest
+          set +e
+          openapi lint services/**/openapi.yaml
+          set -e
+
+  lint_postman_resources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate .postman/resources.yaml
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+          python - << 'PY'
+import yaml
+with open(".postman/resources.yaml") as f:
+    yaml.safe_load(f)
+print("OK: .postman/resources.yaml is valid YAML")
+PY

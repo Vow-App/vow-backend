@@ -5,7 +5,7 @@ use async_graphql::{EmptySubscription, Schema};
 
 use crate::graphql::context::Services;
 use crate::graphql::dataloaders::{
-    UserLoader, ProfileLoader, MatchLoader, MessageLoader, MediaLoader, SubscriptionLoader,
+    MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
 };
 use crate::graphql::mutations::MutationRoot;
 use crate::graphql::queries::QueryRoot;
@@ -13,7 +13,7 @@ use crate::graphql::queries::QueryRoot;
 pub type ApiSchema = Schema<QueryRoot, MutationRoot, EmptySubscription>;
 
 pub fn build_schema(services: Services) -> ApiSchema {
-    Schema::build(QueryRoot::default(), MutationRoot::default(), EmptySubscription)
+    Schema::build(QueryRoot, MutationRoot, EmptySubscription)
         .data(DataLoader::new(
             UserLoader::new(services.user.clone()),
             tokio::spawn,

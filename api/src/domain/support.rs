@@ -6,8 +6,8 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::domain::{
-    AchievementKind, Badge, EducationLevel, RelationshipIntent,
-    AppSettingsLanguage, FamilyPlan, Smoking, Drinking, Pet, ZodiacSign,
+    AchievementKind, AppSettingsLanguage, Badge, Drinking, EducationLevel, FamilyPlan, Pet,
+    RelationshipIntent, Smoking, ZodiacSign,
 };
 
 /// vow.achievements (create-data.sql L372-380)

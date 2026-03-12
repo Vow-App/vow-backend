@@ -143,15 +143,51 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
 ### Tests
 
 ```bash
-# Tests unitaires
-make test
+# Tests unitaires (workspace complet)
+make test              # alias pour cargo test --workspace
 
-# Tests d'intégration
+# Tests d'intégration (nécessite DB/Redis)
 cargo test --features integration
 
 # Tests de charge (nécessite k6)
 make load-test
 ```
+
+## ✅ CI & qualité
+
+### Modèle de branches (main / dev / feature-fix)
+
+- **main** : production-ready ; déploiement ou release. Ne reçoit que des PR depuis `dev`.
+- **dev** : branche d'intégration. Les branches `feature/*` et `fix/*` sont mergées ici via PR.
+- **feature/xxx**, **fix/xxx** : branches éphémères (ex. `feature/match-algo`, `fix/login-redirect`), supprimées après merge.
+
+Le workflow principal (`ci.yml`) tourne sur **push** et **pull_request** vers `dev` et `main`. Les jobs lourds (Docker build, scan d'images) ne tournent que lorsque la cible est **main**.
+
+### Pipeline principal — `.github/workflows/ci.yml`
+
+Déclenché sur **push** et **pull_request** vers les branches **dev** et **main** (avec `paths-ignore` pour `*.md`, `postman/**`, `.postman/**`).
+
+- **lint_test** (toujours) :
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+  - `cargo nextest run --workspace` (ou `cargo test --workspace`)
+  - `cargo llvm-cov … --fail-under-lines 70` (couverture minimale 70 %).
+- **trivy** (toujours) : scan vulnérabilités FS (OS + libs), échec si CRITICAL/HIGH.
+- **gitleaks** (toujours) : détection de secrets dans le repo.
+- **docker_build** et **trivy-image** : **uniquement quand la cible est main** (PR vers main ou push sur main). Build de tous les services + scan des images `vow/api:ci` et `vow/identity:ci`.
+
+### Branch protection (recommandé, à configurer dans GitHub → Settings → Branches)
+
+- **dev** : exiger une PR avant merge ; status checks requis : `lint_test` (et optionnellement `trivy`, `gitleaks`). Optionnel : exiger que la branche soit à jour.
+- **main** : exiger une PR avant merge ; status checks requis : `lint_test`, `trivy`, `gitleaks`, `docker_build`, `trivy-image`. Idéalement : ne merger que des PR depuis `dev`.
+
+### CI GraphQL — `.github/workflows/ci-graphql.yml`
+
+Déclenché manuellement (`workflow_dispatch`) :
+
+- `graphql-check` : fmt, clippy, tests workspace.
+- `service-tests` : matrice par package affecté (api, identity, user, …).
+- `trivy-api`, `gitleaks-pr`, `lint_openapi`, `lint_postman_resources`.
 
 ## 📋 API publique et services
 
@@ -277,10 +313,10 @@ Le projet utilise GitHub Actions pour :
 ### Processus de développement
 
 1. **Fork** le repository
-2. **Créer une branche** : `git checkout -b feature/nouvelle-fonctionnalite`
+2. **Créer une branche** : `git checkout -b feature/nouvelle-fonctionnalite` (ou `fix/xxx` pour un correctif).
 3. **Commiter** : `git commit -m 'Ajout nouvelle fonctionnalité'`
 4. **Push** : `git push origin feature/nouvelle-fonctionnalite`
-5. **Créer une PR** avec description détaillée
+5. **Ouvrir une PR vers `dev`** (ou vers `main` si release depuis `dev`) avec description détaillée.
 
 ### Standards de code
 

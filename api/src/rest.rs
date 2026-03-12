@@ -398,7 +398,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_profile_by_user_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/users/:id/profile", get(get_profile_by_user_id))
             .with_state(state);
@@ -412,7 +414,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_match_by_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/matches/:id", get(get_match_by_id))
             .with_state(state);
@@ -426,7 +430,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_media_by_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/media/:id", get(get_media_by_id))
             .with_state(state);
@@ -440,7 +446,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_message_by_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/messages/:id", get(get_message_by_id))
             .with_state(state);
@@ -454,7 +462,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_subscription_by_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/subscriptions/:id", get(get_subscription_by_id))
             .with_state(state);
@@ -468,9 +478,14 @@ mod tests {
 
     #[tokio::test]
     async fn get_active_subscription_for_user_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
-            .route("/users/:id/subscription", get(get_active_subscription_for_user))
+            .route(
+                "/users/:id/subscription",
+                get(get_active_subscription_for_user),
+            )
             .with_state(state);
         let req = axum::http::Request::builder()
             .uri(format!("/users/{}/subscription", Uuid::nil()))
@@ -482,7 +497,9 @@ mod tests {
 
     #[tokio::test]
     async fn get_action_by_id_not_found_returns_404() {
-        let Some(state) = test_state().await else { return };
+        let Some(state) = test_state().await else {
+            return;
+        };
         let app = Router::new()
             .route("/actions/:id", get(get_action_by_id))
             .with_state(state);

@@ -176,7 +176,10 @@ mod tests {
 
         let cfg = IdentityConfig::from_env().unwrap();
         assert_eq!(cfg.service_name, "identity-test");
-        assert_eq!(cfg.http_addr, "127.0.0.1:4000".parse::<SocketAddr>().unwrap());
+        assert_eq!(
+            cfg.http_addr,
+            "127.0.0.1:4000".parse::<SocketAddr>().unwrap()
+        );
         assert_eq!(cfg.database_url, "postgres://localhost/testdb");
         assert_eq!(cfg.redis_url, "redis://localhost/0");
         assert_eq!(cfg.jwt_issuer, "issuer");

@@ -155,18 +155,22 @@ async fn profile_repo_get_missing_and_empty() {
         .await
         .unwrap();
     assert!(r.is_empty());
-    assert!(repositories::profile_repo::get_app_settings(&pool, Uuid::nil())
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        repositories::profile_repo::get_app_settings(&pool, Uuid::nil())
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert!(repositories::profile_repo::get_habits(&pool, Uuid::nil())
         .await
         .unwrap()
         .is_none());
-    assert!(repositories::profile_repo::get_discovery_filters(&pool, Uuid::nil())
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        repositories::profile_repo::get_discovery_filters(&pool, Uuid::nil())
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -193,14 +197,10 @@ async fn match_repo_get_missing_and_empty() {
         .await
         .unwrap();
     assert!(r.is_empty());
-    let with_cursor = repositories::match_repo::get_matches_for_user(
-        &pool,
-        Uuid::nil(),
-        5,
-        Some(Uuid::nil()),
-    )
-    .await
-    .unwrap();
+    let with_cursor =
+        repositories::match_repo::get_matches_for_user(&pool, Uuid::nil(), 5, Some(Uuid::nil()))
+            .await
+            .unwrap();
     assert!(with_cursor.is_empty());
 }
 
@@ -281,7 +281,11 @@ async fn media_repo_and_service() {
     assert!(r.is_empty());
     let svc = MediaService::new(pool);
     assert!(svc.get_media(Uuid::nil()).await.unwrap().is_none());
-    assert!(svc.get_media_for_user(Uuid::nil()).await.unwrap().is_empty());
+    assert!(svc
+        .get_media_for_user(Uuid::nil())
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -300,13 +304,19 @@ async fn subscription_repo_and_service() {
     let _ = repositories::subscription_repo::get_subscriptions_by_ids(&pool, &[Uuid::nil()])
         .await
         .unwrap();
-    assert!(repositories::subscription_repo::get_active_by_user_id(&pool, Uuid::nil())
+    assert!(
+        repositories::subscription_repo::get_active_by_user_id(&pool, Uuid::nil())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let svc = SubscriptionService::new(pool);
+    assert!(svc.get_subscription(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc
+        .get_active_for_user(Uuid::nil())
         .await
         .unwrap()
         .is_none());
-    let svc = SubscriptionService::new(pool);
-    assert!(svc.get_subscription(Uuid::nil()).await.unwrap().is_none());
-    assert!(svc.get_active_for_user(Uuid::nil()).await.unwrap().is_none());
 }
 
 #[tokio::test]

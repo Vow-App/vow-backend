@@ -56,7 +56,12 @@ mod tests {
             jwks: Jwks { keys: Vec::new() },
         };
 
-        AppState { cfg, db, redis, jwt }
+        AppState {
+            cfg,
+            db,
+            redis,
+            jwt,
+        }
     }
 
     fn dummy_auth() -> AuthUser {

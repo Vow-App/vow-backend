@@ -117,7 +117,12 @@ mod tests {
             jwks: Jwks { keys: Vec::new() },
         };
 
-        AppState { cfg, db, redis, jwt }
+        AppState {
+            cfg,
+            db,
+            redis,
+            jwt,
+        }
     }
 
     #[derive(serde::Serialize)]
@@ -152,9 +157,10 @@ mod tests {
             .into_parts()
             .0;
 
-        parts
-            .headers
-            .insert(axum::http::header::AUTHORIZATION, "Token abc".parse().unwrap());
+        parts.headers.insert(
+            axum::http::header::AUTHORIZATION,
+            "Token abc".parse().unwrap(),
+        );
 
         let state = dummy_state();
         let res = AuthUser::from_request_parts(&mut parts, &state).await;

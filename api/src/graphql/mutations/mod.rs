@@ -380,9 +380,7 @@ mod tests {
             }
         "#;
 
-        let resp = schema
-            .execute(Request::new(mutation).data(ctx))
-            .await;
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
         assert!(!resp.errors.is_empty());
         assert!(resp.errors[0].message.contains("unauthorized"));
     }
@@ -411,9 +409,7 @@ mod tests {
             Uuid::new_v4() // different from current_user
         );
 
-        let resp = schema
-            .execute(Request::new(mutation).data(ctx))
-            .await;
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
         assert!(!resp.errors.is_empty());
         assert!(resp.errors[0].message.contains("unauthorized"));
     }
@@ -441,9 +437,7 @@ mod tests {
             current_user
         );
 
-        let resp = schema
-            .execute(Request::new(mutation).data(ctx))
-            .await;
+        let resp = schema.execute(Request::new(mutation).data(ctx)).await;
         assert!(!resp.errors.is_empty());
         assert!(resp.errors[0].message.contains("invalid media_type"));
     }

@@ -21,6 +21,7 @@ pub struct Services {
 }
 
 /// GraphQL context passed to every resolver.
+#[derive(Clone)]
 pub struct GraphQLContext {
     pub request_id: String,
     pub trace_id: String,

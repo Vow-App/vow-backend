@@ -104,3 +104,94 @@ pub fn sign_access_token(
 fn current_kid(cfg: &IdentityConfig, _encoding_key: &EncodingKey) -> anyhow::Result<String> {
     Ok(format!("{}-v1", cfg.jwt_issuer))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::IdentityConfig;
+    use std::net::SocketAddr;
+
+    fn test_config() -> IdentityConfig {
+        IdentityConfig {
+            service_name: "test".to_string(),
+            http_addr: "127.0.0.1:0".parse::<SocketAddr>().unwrap(),
+            database_url: "postgres://localhost/test".to_string(),
+            redis_url: "redis://localhost/0".to_string(),
+            jwt_private_key_pem: "dummy".to_string(),
+            jwt_issuer: "test-iss".to_string(),
+            jwt_audience: "test-aud".to_string(),
+            access_token_ttl_seconds: 3600,
+            refresh_token_ttl_seconds: 86400,
+            argon2_secret_salt: "test_salt".to_string(),
+            refresh_token_pepper: "pepper".to_string(),
+            otel_exporter_url: None,
+            rust_log: None,
+        }
+    }
+
+    #[test]
+    fn is_argon2_hash_true() {
+        assert!(is_argon2_hash("$argon2id$v=19$m=19456,t=2,p=1$abc$def"));
+        assert!(is_argon2_hash("$argon2i$v=19$m=4096$salt$hash"));
+    }
+
+    #[test]
+    fn is_argon2_hash_false() {
+        assert!(!is_argon2_hash(""));
+        assert!(!is_argon2_hash("plain"));
+        assert!(!is_argon2_hash("5f4dcc3b5aa765d61d8327deb882cf99")); // md5
+    }
+
+    #[test]
+    fn legacy_md5_hash_for_seed_deterministic() {
+        let h = legacy_md5_hash_for_seed("alice");
+        assert_eq!(h.len(), 32);
+        assert!(h.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(
+            legacy_md5_hash_for_seed("alice"),
+            legacy_md5_hash_for_seed("alice")
+        );
+    }
+
+    #[test]
+    fn legacy_md5_hash_for_seed_format() {
+        let h = legacy_md5_hash_for_seed("seed");
+        assert_eq!(
+            h,
+            format!("{:x}", md5::compute("seedvow_salt_2024".as_bytes()))
+        );
+    }
+
+    #[test]
+    fn generate_refresh_token_length_and_format() {
+        let t = generate_refresh_token();
+        assert!(!t.is_empty());
+        assert!(t.len() >= 32);
+        assert!(t
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+    }
+
+    #[test]
+    fn refresh_token_hash_ok() {
+        let cfg = test_config();
+        let hash = refresh_token_hash(&cfg, "some-token").unwrap();
+        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(hash.len(), 64);
+    }
+
+    #[test]
+    fn hash_password_ok() {
+        let cfg = test_config();
+        let hash = hash_password(&cfg, "secret").unwrap();
+        assert!(is_argon2_hash(&hash));
+    }
+
+    #[test]
+    fn verify_password_roundtrip() {
+        let cfg = test_config();
+        let hash = hash_password(&cfg, "secret").unwrap();
+        assert!(verify_password(&cfg, "secret", &hash).unwrap());
+        assert!(!verify_password(&cfg, "wrong", &hash).unwrap());
+    }
+}

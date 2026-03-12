@@ -144,3 +144,64 @@ pub fn make_services(pool: PgPool) -> Services {
         support: SupportService::new(pool.clone()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphql::schema;
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::util::ServiceExt;
+
+    #[test]
+    fn cors_layer_no_env_returns_permissive() {
+        std::env::remove_var("CORS_ORIGINS");
+        let _layer = cors_layer();
+    }
+
+    #[test]
+    fn cors_layer_empty_list_returns_permissive() {
+        std::env::set_var("CORS_ORIGINS", "");
+        let _layer = cors_layer();
+        std::env::remove_var("CORS_ORIGINS");
+    }
+
+    #[test]
+    fn cors_layer_with_origins() {
+        std::env::set_var("CORS_ORIGINS", "https://example.com");
+        let _layer = cors_layer();
+        std::env::remove_var("CORS_ORIGINS");
+    }
+
+    #[tokio::test]
+    async fn api_info_returns_json() {
+        let app = Router::new().route("/", get(api_info));
+        let req = Request::builder().uri("/").body(Body::empty()).unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), 200);
+    }
+
+    #[tokio::test]
+    async fn health_check_with_db() {
+        let Some(pool) = crate::test_helpers::test_pool().await else {
+            return;
+        };
+        let services = make_services(pool.clone());
+        let schema = schema::build_schema(services.clone());
+        let state = AppState {
+            pool,
+            schema,
+            services,
+            jwt: None,
+        };
+        let app = Router::new()
+            .route("/health", get(health_check))
+            .with_state(state);
+        let req = Request::builder()
+            .uri("/health")
+            .body(Body::empty())
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), 200);
+    }
+}

@@ -3,7 +3,7 @@ use sqlx::PgPool;
 use std::str::FromStr;
 
 /// Builds the connection URL, optionally appending sslrootcert when SSL_ROOT_CERT is set.
-fn connection_url(database_url: &str) -> String {
+pub(crate) fn connection_url(database_url: &str) -> String {
     let Some(ssl_root) = std::env::var("SSL_ROOT_CERT")
         .ok()
         .filter(|s| !s.is_empty())
@@ -40,4 +40,44 @@ pub async fn pg_pool(database_url: &str, max_connections: u32) -> anyhow::Result
             )
         })?;
     Ok(pool)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connection_url_without_ssl() {
+        std::env::remove_var("SSL_ROOT_CERT");
+        assert_eq!(
+            connection_url("postgres://localhost/db"),
+            "postgres://localhost/db"
+        );
+    }
+
+    #[test]
+    fn connection_url_with_ssl_no_question_mark() {
+        std::env::set_var("SSL_ROOT_CERT", "/path/to/cert");
+        assert_eq!(
+            connection_url("postgres://localhost/db"),
+            "postgres://localhost/db?sslrootcert=/path/to/cert"
+        );
+        std::env::remove_var("SSL_ROOT_CERT");
+    }
+
+    #[test]
+    fn connection_url_with_ssl_and_params() {
+        std::env::set_var("SSL_ROOT_CERT", "cert.pem");
+        assert_eq!(
+            connection_url("postgres://localhost/db?sslmode=require"),
+            "postgres://localhost/db?sslmode=require&sslrootcert=cert.pem"
+        );
+        std::env::remove_var("SSL_ROOT_CERT");
+    }
+
+    #[tokio::test]
+    async fn pg_pool_invalid_url_returns_err() {
+        let res = pg_pool("not-a-valid-url", 1).await;
+        assert!(res.is_err());
+    }
 }

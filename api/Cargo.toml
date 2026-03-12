@@ -32,3 +32,4 @@ rust_decimal.workspace = true
 [dev-dependencies]
 tokio.workspace = true
 uuid.workspace = true
+tower = "0.5"

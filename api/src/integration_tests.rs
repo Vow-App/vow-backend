@@ -1,0 +1,316 @@
+//! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
+
+use crate::graphql::context::GraphQLContext;
+use crate::graphql::router;
+use crate::graphql::schema;
+use crate::repositories;
+use crate::services::{
+    ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
+    UserService,
+};
+use crate::test_helpers;
+use async_graphql::Request;
+use uuid::Uuid;
+
+#[tokio::test]
+async fn user_repo_get_by_id_missing() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::user_repo::get_user_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+}
+
+#[tokio::test]
+async fn user_repo_get_users_by_ids_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::user_repo::get_users_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+}
+
+#[tokio::test]
+async fn user_service_get_user_missing() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = UserService::new(pool);
+    let r = svc.get_user(Uuid::nil()).await.unwrap();
+    assert!(r.is_none());
+}
+
+#[tokio::test]
+async fn user_service_get_users_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = UserService::new(pool);
+    let r = svc.get_users(&[]).await.unwrap();
+    assert!(r.is_empty());
+}
+
+#[tokio::test]
+async fn schema_execute_introspection() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req = Request::new("{ __typename }").data(ctx);
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    if let async_graphql::Value::Object(ref obj) = res.data {
+        assert!(obj.contains_key("__typename"));
+    } else {
+        panic!("expected Object root");
+    }
+}
+
+#[tokio::test]
+async fn schema_execute_user_query_none() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req =
+        Request::new(r#"{ user(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    if let async_graphql::Value::Object(ref obj) = res.data {
+        assert!(obj.contains_key("user"));
+    } else {
+        panic!("expected Object root");
+    }
+}
+
+#[tokio::test]
+async fn profile_repo_get_missing_and_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::profile_repo::get_profile_by_user_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let r = repositories::profile_repo::get_profiles_by_user_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+}
+
+#[tokio::test]
+async fn profile_service_get_missing_and_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = ProfileService::new(pool);
+    assert!(svc.get_profile(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc.get_profiles(&[]).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn match_repo_get_missing_and_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::match_repo::get_match_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let r = repositories::match_repo::get_matches_by_ids(&pool, &[])
+        .await
+        .unwrap();
+    assert!(r.is_empty());
+}
+
+#[tokio::test]
+async fn match_service_get_missing_empty_and_list() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = MatchService::new(pool);
+    assert!(svc.get_match(Uuid::nil()).await.unwrap().is_none());
+    assert!(svc.get_matches(&[]).await.unwrap().is_empty());
+    let list = svc
+        .get_matches_for_user(Uuid::nil(), 10, None)
+        .await
+        .unwrap();
+    assert!(list.is_empty());
+}
+
+#[tokio::test]
+async fn message_repo_and_service() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::message_repo::get_message_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let svc = MessageService::new(pool);
+    assert!(svc.get_message(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn media_repo_and_service() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::media_repo::get_media_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let svc = MediaService::new(pool);
+    assert!(svc.get_media(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn subscription_repo_and_service() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::subscription_repo::get_subscription_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let svc = SubscriptionService::new(pool);
+    assert!(svc.get_subscription(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn action_repo_and_service() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let r = repositories::action_repo::get_action_by_id(&pool, Uuid::nil())
+        .await
+        .unwrap();
+    assert!(r.is_none());
+    let svc = ActionService::new(pool);
+    assert!(svc.get_action(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn schema_execute_profile_match_queries() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req =
+        Request::new(r#"{ profile(userId: "00000000-0000-0000-0000-000000000000") { userId } }"#)
+            .data(ctx.clone());
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    let req2 =
+        Request::new(r#"{ match_(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    let res2 = schema.execute(req2).await;
+    assert!(res2.errors.is_empty());
+}
+
+#[tokio::test]
+async fn schema_execute_me_returns_none_when_unauthenticated() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req = Request::new("{ me { id } }").data(ctx);
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    if let async_graphql::Value::Object(ref obj) = res.data {
+        assert!(obj.contains_key("me"));
+    }
+}
+
+#[tokio::test]
+async fn schema_execute_matches_for_user_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req = Request::new(r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#).data(ctx);
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    if let async_graphql::Value::Object(ref obj) = res.data {
+        assert!(obj.contains_key("matchesForUser"));
+    }
+}
+
+#[tokio::test]
+async fn schema_execute_messages_for_match_empty() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req = Request::new(r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#).data(ctx);
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+}
+
+#[tokio::test]
+async fn schema_execute_media_and_message_queries() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services,
+    };
+    let req = Request::new(r#"{ media(id: "00000000-0000-0000-0000-000000000000") { id } }"#)
+        .data(ctx.clone());
+    let res = schema.execute(req).await;
+    assert!(res.errors.is_empty());
+    let req2 =
+        Request::new(r#"{ message(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    let res2 = schema.execute(req2).await;
+    assert!(res2.errors.is_empty());
+}

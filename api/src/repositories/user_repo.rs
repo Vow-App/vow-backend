@@ -136,13 +136,4 @@ pub async fn clear_phone_number(pool: &PgPool, id: Uuid) -> Result<User, sqlx::E
     .await
 }
 
-#[cfg(test)]
-mod tests {
-    #[tokio::test]
-    #[ignore] // needs DB
-    async fn get_by_id_missing() {
-        // let pool = PgPool::connect("...").await.unwrap();
-        // let r = get_user_by_id(&pool, Uuid::nil()).await.unwrap();
-        // assert!(r.is_none());
-    }
-}
+// Integration tests that need DB are in api/src/integration_tests.rs

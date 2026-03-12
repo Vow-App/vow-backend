@@ -24,3 +24,20 @@ pub fn decoding_key_from_jwk_n_e(n: &str, e: &str) -> anyhow::Result<DecodingKey
         &base64::engine::general_purpose::STANDARD.encode(e),
     )?)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encoding_key_from_pem_invalid_returns_err() {
+        let res = encoding_key_from_pem("not-a-valid-pem");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn decoding_key_from_jwk_n_e_invalid_base64_returns_err() {
+        let res = decoding_key_from_jwk_n_e("!!!", "AQAB");
+        assert!(res.is_err());
+    }
+}

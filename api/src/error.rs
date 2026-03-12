@@ -45,3 +45,45 @@ impl AppError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stable_code_variants() {
+        assert_eq!(
+            AppError::Validation("x".into()).stable_code(),
+            "validation_error"
+        );
+        assert_eq!(AppError::Unauthorized.stable_code(), "unauthorized");
+        assert_eq!(AppError::NotFound("x".into()).stable_code(), "not_found");
+        assert_eq!(AppError::Conflict("x".into()).stable_code(), "conflict");
+        assert_eq!(
+            AppError::QuotaExceeded("x".into()).stable_code(),
+            "quota_exceeded"
+        );
+        assert_eq!(AppError::Blocked.stable_code(), "blocked");
+        assert_eq!(
+            AppError::Internal(anyhow::anyhow!("e")).stable_code(),
+            "internal"
+        );
+    }
+
+    #[test]
+    fn from_sqlx_error() {
+        let e = sqlx::Error::PoolTimedOut;
+        let app: AppError = e.into();
+        assert_eq!(app.stable_code(), "internal");
+    }
+
+    #[test]
+    fn display_messages() {
+        assert!(AppError::Validation("bad".into())
+            .to_string()
+            .contains("validation"));
+        assert!(AppError::NotFound("id".into())
+            .to_string()
+            .contains("not_found"));
+    }
+}

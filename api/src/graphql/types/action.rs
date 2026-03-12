@@ -30,3 +30,28 @@ impl From<DomainAction> for Action {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{ActionType, Origin};
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_action() {
+        let id = Uuid::new_v4();
+        let a = DomainAction {
+            id,
+            actor_id: Uuid::nil(),
+            target_id: Uuid::nil(),
+            action_type: ActionType::Like,
+            origin: Origin::SwipeDeck,
+            metadata: None,
+            created_at: Some(Utc::now()),
+        };
+        let gql: Action = a.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.action_type, "like");
+        assert_eq!(gql.origin, "swipedeck");
+    }
+}

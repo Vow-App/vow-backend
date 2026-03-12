@@ -108,3 +108,62 @@ pub fn current_user_from_header(
         .or_else(|| auth.strip_prefix("bearer "))?;
     validator.user_id_from_token(token.trim())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn current_user_from_header_none_when_no_validator() {
+        assert_eq!(current_user_from_header(Some("Bearer x"), None), None);
+    }
+
+    #[test]
+    fn current_user_from_header_none_when_no_header() {
+        let keys = vec![];
+        let v = JwtValidator {
+            keys,
+            issuer: "iss".to_string(),
+            audience: "aud".to_string(),
+        };
+        assert_eq!(current_user_from_header(None, Some(&v)), None);
+    }
+
+    #[test]
+    fn current_user_from_header_none_when_no_bearer_prefix() {
+        let keys = vec![];
+        let v = JwtValidator {
+            keys,
+            issuer: "iss".to_string(),
+            audience: "aud".to_string(),
+        };
+        assert_eq!(current_user_from_header(Some("Basic x"), Some(&v)), None);
+    }
+
+    #[test]
+    fn current_user_from_header_accepts_bearer_lowercase() {
+        let keys = vec![];
+        let v = JwtValidator {
+            keys,
+            issuer: "iss".to_string(),
+            audience: "aud".to_string(),
+        };
+        // Invalid token so user_id_from_token returns None, but we did pass the "bearer " strip
+        assert_eq!(
+            current_user_from_header(Some("bearer invalid"), Some(&v)),
+            None
+        );
+    }
+
+    #[test]
+    fn user_id_from_token_invalid_returns_none() {
+        let keys = vec![];
+        let v = JwtValidator {
+            keys,
+            issuer: "iss".to_string(),
+            audience: "aud".to_string(),
+        };
+        assert_eq!(v.user_id_from_token("invalid-jwt"), None);
+        assert_eq!(v.user_id_from_token(""), None);
+    }
+}

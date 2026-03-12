@@ -48,3 +48,48 @@ impl ServiceConfig {
         Ok(cfg)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn service_config_validate_rejects_empty_database_url() {
+        let cfg = ServiceConfig {
+            service_name: "svc".to_string(),
+            http_addr: "127.0.0.1:8080".parse().unwrap(),
+            database_url: String::new(),
+            redis_url: "redis://localhost:6379".to_string(),
+            otel_exporter_url: None,
+            rust_log: None,
+        };
+        assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn service_config_validate_ok() {
+        let cfg = ServiceConfig {
+            service_name: "svc".to_string(),
+            http_addr: "127.0.0.1:8080".parse().unwrap(),
+            database_url: "postgres://localhost/db".to_string(),
+            redis_url: "redis://localhost:6379".to_string(),
+            otel_exporter_url: None,
+            rust_log: None,
+        };
+        assert!(cfg.validate().is_ok());
+    }
+
+    #[test]
+    fn service_config_from_env_defaults() {
+        std::env::remove_var("SERVICE_NAME");
+        std::env::remove_var("HTTP_ADDR");
+        std::env::set_var("DATABASE_URL", "postgres:///vow");
+        std::env::remove_var("REDIS_URL");
+        let res = ServiceConfig::from_env();
+        std::env::remove_var("DATABASE_URL");
+        assert!(res.is_ok());
+        let cfg = res.unwrap();
+        assert_eq!(cfg.service_name, "service");
+        assert_eq!(cfg.database_url, "postgres:///vow");
+    }
+}

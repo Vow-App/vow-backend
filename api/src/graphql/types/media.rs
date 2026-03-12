@@ -36,3 +36,31 @@ impl From<DomainMedia> for Media {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::MediaType;
+    use chrono::Utc;
+    use rust_decimal::Decimal;
+
+    #[test]
+    fn from_domain_media() {
+        let id = Uuid::new_v4();
+        let m = DomainMedia {
+            id,
+            user_id: Uuid::nil(),
+            url: "https://example.com/pic.jpg".to_string(),
+            type_: MediaType::Picture,
+            is_validated: true,
+            blur_rate: Decimal::ZERO,
+            position: 1,
+            created_at: Utc::now(),
+            updated_at: None,
+        };
+        let gql: Media = m.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.type_, "picture");
+        assert!(gql.is_validated);
+    }
+}

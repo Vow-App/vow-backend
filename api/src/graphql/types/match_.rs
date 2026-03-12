@@ -59,3 +59,32 @@ impl From<DomainMatch> for Match {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_match() {
+        let id = Uuid::new_v4();
+        let u1 = Uuid::new_v4();
+        let u2 = Uuid::new_v4();
+        let now = Utc::now();
+        let m = DomainMatch {
+            id,
+            user_one_id: u1,
+            user_two_id: u2,
+            match_score: 0.92,
+            is_deleted: false,
+            created_at: now,
+            updated_at: Some(now),
+        };
+        let gql: Match = m.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.user_one_id, u1);
+        assert_eq!(gql.user_two_id, u2);
+        assert!((gql.match_score - 0.92).abs() < f64::EPSILON);
+        assert_eq!(gql.updated_at, Some(now));
+    }
+}

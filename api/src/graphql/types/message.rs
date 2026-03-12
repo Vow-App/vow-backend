@@ -78,3 +78,45 @@ impl From<DomainMessageReaction> for MessageReaction {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::ContentType;
+    use chrono::Utc;
+
+    #[test]
+    fn from_domain_message() {
+        let id = Uuid::new_v4();
+        let m = DomainMessage {
+            id,
+            match_id: Uuid::nil(),
+            sender_id: Uuid::nil(),
+            parent_message_id: None,
+            metadata: None,
+            content_type: Some(ContentType::Text),
+            body: Some("Hi".to_string()),
+            is_edited: false,
+            edit_history: None,
+            sent_at: Some(Utc::now()),
+            delivered_at: None,
+            read_at: None,
+            edited_at: None,
+        };
+        let gql: Message = m.into();
+        assert_eq!(gql.id, id);
+        assert_eq!(gql.content_type.as_deref(), Some("text"));
+    }
+
+    #[test]
+    fn from_domain_message_reaction() {
+        let r = DomainMessageReaction {
+            message_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            emoji: "👍".to_string(),
+            created_at: Utc::now(),
+        };
+        let gql: MessageReaction = r.into();
+        assert_eq!(gql.emoji, "👍");
+    }
+}

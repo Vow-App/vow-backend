@@ -57,11 +57,11 @@ pub struct TopPicksQuery {
     pub limit: i64,
 }
 
-fn default_limit() -> i64 {
+pub(crate) fn default_limit() -> i64 {
     20
 }
 
-fn default_top_picks_limit() -> i64 {
+pub(crate) fn default_top_picks_limit() -> i64 {
     10
 }
 
@@ -235,4 +235,56 @@ pub async fn get_top_picks_for_user(
         .get_top_picks_for_user(user_id, limit)
         .await?;
     Ok(Json(serde_json::to_value(&top_picks).unwrap()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+
+    #[test]
+    fn app_error_status_all_variants() {
+        assert_eq!(
+            app_error_status(&AppError::NotFound("x".into())),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            app_error_status(&AppError::Unauthorized),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            app_error_status(&AppError::Validation("x".into())),
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            app_error_status(&AppError::Conflict("x".into())),
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            app_error_status(&AppError::QuotaExceeded("x".into())),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(app_error_status(&AppError::Blocked), StatusCode::FORBIDDEN);
+        assert_eq!(
+            app_error_status(&AppError::Internal(anyhow::anyhow!("e"))),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    #[test]
+    fn app_error_into_response_rest() {
+        let e = AppError::NotFound("user".into());
+        let res = e.into_response();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn default_limit_value() {
+        assert_eq!(default_limit(), 20);
+    }
+
+    #[test]
+    fn default_top_picks_limit_value() {
+        assert_eq!(default_top_picks_limit(), 10);
+    }
 }

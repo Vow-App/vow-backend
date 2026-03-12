@@ -62,7 +62,7 @@ mod tests {
         let loader = MessageLoader::new(svc);
 
         let keys = vec![Uuid::new_v4()];
-        let err = loader.load(&keys).await.err().expect("error");
+        let err = loader.load(&keys).await.expect_err("error");
         assert!(matches!(&*err, AppError::Internal(_)));
     }
 }

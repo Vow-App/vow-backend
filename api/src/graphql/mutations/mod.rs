@@ -338,7 +338,7 @@ mod tests {
     {
         Schema::build(
             crate::graphql::queries::QueryRoot,
-            MutationRoot::default(),
+            MutationRoot,
             EmptySubscription,
         )
         .finish()

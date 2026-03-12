@@ -11,9 +11,13 @@ pub async fn test_pool() -> Option<PgPool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use std::sync::OnceLock;
 
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    static ENV_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+    fn env_lock() -> &'static tokio::sync::Mutex<()> {
+        ENV_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+    }
 
     fn clear_database_url() {
         std::env::remove_var("DATABASE_URL");
@@ -21,7 +25,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_pool_none_when_database_url_missing() {
-        let _g = ENV_LOCK.lock().unwrap();
+        let _g = env_lock().lock().await;
         clear_database_url();
         let pool = test_pool().await;
         assert!(pool.is_none());
@@ -29,7 +33,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_pool_none_when_database_url_invalid() {
-        let _g = ENV_LOCK.lock().unwrap();
+        let _g = env_lock().lock().await;
         std::env::set_var("DATABASE_URL", "not-a-valid-url");
         let pool = test_pool().await;
         assert!(pool.is_none());

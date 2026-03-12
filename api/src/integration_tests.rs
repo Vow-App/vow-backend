@@ -1,6 +1,9 @@
 //! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
 
-use crate::graphql::context::GraphQLContext;
+use crate::graphql::context::{GraphQLContext, Services};
+use crate::graphql::dataloaders::{
+    MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
+};
 use crate::graphql::router;
 use crate::graphql::schema;
 use crate::repositories;
@@ -9,8 +12,39 @@ use crate::services::{
     UserService,
 };
 use crate::test_helpers;
+use async_graphql::dataloader::DataLoader;
 use async_graphql::Request;
 use uuid::Uuid;
+
+/// Build a GraphQL request with the same context as production (ctx + all DataLoaders).
+fn graphql_request(services: &Services, ctx: GraphQLContext, query: &str) -> Request {
+    Request::new(query)
+        .data(ctx)
+        .data(DataLoader::new(
+            UserLoader::new(services.user.clone()),
+            tokio::spawn,
+        ))
+        .data(DataLoader::new(
+            ProfileLoader::new(services.profile.clone()),
+            tokio::spawn,
+        ))
+        .data(DataLoader::new(
+            MatchLoader::new(services.match_.clone()),
+            tokio::spawn,
+        ))
+        .data(DataLoader::new(
+            MessageLoader::new(services.message.clone()),
+            tokio::spawn,
+        ))
+        .data(DataLoader::new(
+            MediaLoader::new(services.media.clone()),
+            tokio::spawn,
+        ))
+        .data(DataLoader::new(
+            SubscriptionLoader::new(services.subscription.clone()),
+            tokio::spawn,
+        ))
+}
 
 #[tokio::test]
 async fn user_repo_get_by_id_missing() {
@@ -65,9 +99,9 @@ async fn schema_execute_introspection() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req = Request::new("{ __typename }").data(ctx);
+    let req = graphql_request(&services, ctx, "{ __typename }");
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
     if let async_graphql::Value::Object(ref obj) = res.data {
@@ -88,10 +122,13 @@ async fn schema_execute_user_query_none() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req =
-        Request::new(r#"{ user(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    let req = graphql_request(
+        &services,
+        ctx,
+        r#"{ user(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
+    );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
     if let async_graphql::Value::Object(ref obj) = res.data {
@@ -219,17 +256,22 @@ async fn schema_execute_profile_match_queries() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req =
-        Request::new(r#"{ profile(userId: "00000000-0000-0000-0000-000000000000") { userId } }"#)
-            .data(ctx.clone());
+    let req = graphql_request(
+        &services,
+        ctx.clone(),
+        r#"{ profile(userId: "00000000-0000-0000-0000-000000000000") { userId } }"#,
+    );
     let res = schema.execute(req).await;
-    assert!(res.errors.is_empty());
-    let req2 =
-        Request::new(r#"{ match_(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    assert!(res.errors.is_empty(), "profile errors: {:?}", res.errors);
+    let req2 = graphql_request(
+        &services,
+        ctx,
+        r#"{ match_(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
+    );
     let res2 = schema.execute(req2).await;
-    assert!(res2.errors.is_empty());
+    assert!(res2.errors.is_empty(), "match_ errors: {:?}", res2.errors);
 }
 
 #[tokio::test]
@@ -243,9 +285,9 @@ async fn schema_execute_me_returns_none_when_unauthenticated() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req = Request::new("{ me { id } }").data(ctx);
+    let req = graphql_request(&services, ctx, "{ me { id } }");
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
     if let async_graphql::Value::Object(ref obj) = res.data {
@@ -264,9 +306,13 @@ async fn schema_execute_matches_for_user_empty() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req = Request::new(r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#).data(ctx);
+    let req = graphql_request(
+        &services,
+        ctx,
+        r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#,
+    );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
     if let async_graphql::Value::Object(ref obj) = res.data {
@@ -285,9 +331,13 @@ async fn schema_execute_messages_for_match_empty() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req = Request::new(r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#).data(ctx);
+    let req = graphql_request(
+        &services,
+        ctx,
+        r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#,
+    );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
 }
@@ -303,14 +353,20 @@ async fn schema_execute_media_and_message_queries() {
         request_id: Uuid::new_v4().to_string(),
         trace_id: Uuid::new_v4().to_string(),
         current_user_id: None,
-        services,
+        services: services.clone(),
     };
-    let req = Request::new(r#"{ media(id: "00000000-0000-0000-0000-000000000000") { id } }"#)
-        .data(ctx.clone());
+    let req = graphql_request(
+        &services,
+        ctx.clone(),
+        r#"{ media(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
+    );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
-    let req2 =
-        Request::new(r#"{ message(id: "00000000-0000-0000-0000-000000000000") { id } }"#).data(ctx);
+    let req2 = graphql_request(
+        &services,
+        ctx,
+        r#"{ message(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
+    );
     let res2 = schema.execute(req2).await;
     assert!(res2.errors.is_empty());
 }

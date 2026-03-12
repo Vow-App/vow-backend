@@ -268,7 +268,7 @@ async fn schema_execute_profile_match_queries() {
     let req2 = graphql_request(
         &services,
         ctx,
-        r#"{ match_(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
+        r#"{ match(id: "00000000-0000-0000-0000-000000000000") { id } }"#,
     );
     let res2 = schema.execute(req2).await;
     assert!(res2.errors.is_empty(), "match_ errors: {:?}", res2.errors);

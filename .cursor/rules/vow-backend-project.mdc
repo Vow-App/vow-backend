@@ -1,0 +1,201 @@
+---
+alwaysApply: true
+---
+# VOW Backend — Contexte et repères
+
+## Vue d’ensemble
+
+- **Projet** : VOW — backend d’application de rencontre (matching, messagerie, profils, abonnements, modération, analytics).
+- **Stack** : Rust (edition 2021), Axum 0.7, Tokio, SQLx 0.7 (PostgreSQL), Redis, async-graphql 7.
+- **Style** : Microservices (Identity, User, Profile, Matching, etc.) + **API** (gateway GraphQL/REST). Voir [Cargo.toml](Cargo.toml) pour le workspace.
+
+## Workspace Cargo
+
+| Crate / Dossier | Rôle | Fichiers clés |
+|-----------------|------|----------------|
+| **api** | Binaire principal — GraphQL, REST, auth JWT | [api/src/lib.rs](api/src/lib.rs), [api/src/main.rs](api/src/main.rs) |
+| **crates/common** | DB, HTTP, JWT, Redis, métriques, erreurs | [crates/common/src/lib.rs](crates/common/src/lib.rs) |
+| **services/** | Identity (:8080), user, profile, matching, … | [services/identity](services/identity), etc. |
+
+Les dépendances communes sont dans `[workspace.dependencies]` du [Cargo.toml](Cargo.toml) racine.
+
+## API (crate `api`) — structure et fichiers
+
+| Couche | Rôle | Fichiers |
+|--------|------|----------|
+| **domain** | Types métier (User, Profile, Match, …) | [api/src/domain/](api/src/domain/) |
+| **repositories** | SQL uniquement, un repo par agrégat | [api/src/repositories/](api/src/repositories/) |
+| **services** | Logique métier, orchestration | [api/src/services/](api/src/services/) |
+| **graphql** | Schema, context, resolvers, dataloaders | [api/src/graphql/](api/src/graphql/) — [context](api/src/graphql/context.rs), [router](api/src/graphql/router.rs), [queries](api/src/graphql/queries/mod.rs), [mutations](api/src/graphql/mutations/mod.rs) |
+| **REST** | Routes Axum 0.7 : paramètres **`{id}`** (pas `:id`) | [api/src/rest.rs](api/src/rest.rs) |
+| **Auth** | JWT Bearer → `current_user_id` | [api/src/auth.rs](api/src/auth.rs) |
+| **Erreurs** | `AppError` (Validation, Unauthorized, NotFound, …) | [api/src/error.rs](api/src/error.rs) |
+
+### Conventions API
+
+- **Resolvers** : jamais de SQL ; appellent uniquement les **services** via `GraphQLContext.services`.
+- **Autorisation** : vérifier `ctx.current_user_id` ; retourner `AppError::Unauthorized` si besoin.
+- **Tests** : unitaires dans les modules ; intégration dans [api/src/integration_tests.rs](api/src/integration_tests.rs) ; REST/GraphQL dans [api/src/rest.rs](api/src/rest.rs) et [api/src/graphql/mutations/mod.rs](api/src/graphql/mutations/mod.rs). Helpers : [api/src/test_helpers.rs](api/src/test_helpers.rs) (`test_state()`, `test_pool()`). Verrous async : `tokio::sync::Mutex` (pas `std::sync::Mutex` à travers `.await`).
+
+## Identity (service)
+
+- REST :8080 — signup, login, refresh, logout, sessions. JWT, JWKS, Redis. Config : `IdentityConfig::from_env()`. Voir [services/identity/src/main.rs](services/identity/src/main.rs), [services/identity/src/config.rs](services/identity/src/config.rs), [services/identity/src/middleware.rs](services/identity/src/middleware.rs).
+
+## Base de données
+
+- **PostgreSQL** : schéma et migrations dans [db/migrations/](db/migrations/). Scripts : [scripts/migrate.sh](scripts/migrate.sh), `make migrate`. Voir [Makefile](Makefile).
+- **SQLx** : requêtes compile-time ; offline : `SQLX_OFFLINE=true`. Pool : [crates/common/src/db.rs](crates/common/src/db.rs) (`common::db::pg_pool`).
+
+## CI et qualité
+
+- **Format** : `cargo fmt --all -- --check`
+- **Lints** : `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+- **Tests** : `cargo test --workspace` ; couverture seuil en CI (ex. 70 %)
+- **Workflow** : [.github/workflows/ci.yml](.github/workflows/ci.yml) (lint_test, trivy, gitleaks via Docker, docker_build/trivy-image sur main)
+- **Branches** : `main`, `dev`, `feature/*`, `fix/*`. PR vers `dev` ou `main`.
+
+## Bonnes pratiques (résumé)
+
+1. **Rust** : `?` et `AppError`/`anyhow` ; pas d’`unwrap()` en prod sans raison.
+2. **Clippy** : `.expect_err("msg")` au lieu de `.err().expect("msg")` ; pas de `MutationRoot::default()` (utiliser `MutationRoot`) ; pas de `std::sync::Mutex` à travers `.await`.
+3. **Noms** : `match_` (module), `Match` (type) ; modules snake_case, types PascalCase.
+4. **Documentation** : commentaires / docstrings à jour après modifications. Voir [README.md](README.md).
+
+---
+
+# SEP — Règles d’ingénierie détaillées
+
+## Objectifs et périmètre
+
+VOW est une plateforme de matchmaking et messagerie en temps réel. Le backend doit :
+
+- scaler horizontalement ;
+- supporter une forte concurrence ;
+- maintenir une cohérence des données ;
+- rester stable et maintenable.
+
+**Fonctionnalités** : utilisateurs, profils, matching, messagerie, médias, notifications, abonnements premium, modération, analytics.
+
+Le code doit être **correct**, **compilable**, **maintenable**, **cohérent** avec l’architecture. Aucune implémentation partielle, temporaire ou expérimentale.
+
+## Stack technique (référence)
+
+| Composant | Choix |
+|-----------|--------|
+| Langage | Rust edition 2021 |
+| Runtime | Tokio |
+| HTTP | Axum 0.7 |
+| API | GraphQL (async-graphql 7), REST (Axum) |
+| Base de données | PostgreSQL, accès via [SQLx 0.7](https://docs.rs/sqlx) (compile-time) |
+| Cache / sessions | Redis |
+| Conteneurisation | Docker |
+
+Aucune technologie alternative sans justification.
+
+## Workspace (détail)
+
+- **api** : [api/src/lib.rs](api/src/lib.rs) — GraphQL, REST, auth, orchestration, état partagé.
+- **common** : [crates/common/src/lib.rs](crates/common/src/lib.rs) — pool PostgreSQL, client Redis, JWT, erreurs, HTTP, observabilité. Stateless et réutilisable.
+- **services** : identity ([services/identity](services/identity)), user, profile, matching, interaction, messaging (api + gateway), media, notification, subscription, moderation, analytics. Chaque service = domaine fonctionnel, peut exposer une API interne.
+
+## Couches API (responsabilités strictes)
+
+Chaque couche a une responsabilité unique. Fichiers principaux : [api/src/domain/](api/src/domain/), [api/src/repositories/](api/src/repositories/), [api/src/services/](api/src/services/), [api/src/graphql/](api/src/graphql/), [api/src/rest.rs](api/src/rest.rs), [api/src/auth.rs](api/src/auth.rs), [api/src/error.rs](api/src/error.rs).
+
+### Domain Layer — [api/src/domain/](api/src/domain/)
+
+- **Contenu** : modèles métier (User, Profile, Match, Message, Media, Subscription, Action, SupportTicket, enums).
+- **Règles** :
+  - Correspondre au schéma PostgreSQL ; mêmes noms de champs ; `Option` pour nullable.
+  - **Interdit** : logique métier, SQL, code GraphQL. Uniquement les données.
+
+### Repository Layer — [api/src/repositories/](api/src/repositories/)
+
+- **Rôle** : encapsuler l’accès aux données (SQL uniquement).
+- **Responsabilités** : exécuter les requêtes SQL (SQLx compile-time), mapper vers le domain, gérer les erreurs. Retour : `Result<T, AppError>`.
+- **Règles** : aucune logique métier, aucune validation, aucune dépendance GraphQL. Utiliser les index définis en base.
+
+### Service Layer — [api/src/services/](api/src/services/)
+
+- **Rôle** : toute la logique métier (UserService, ProfileService, MatchService, MessageService, MediaService, SubscriptionService, etc.).
+- **Responsabilités** : orchestration des repositories, validation, règles métier, transactions, permissions. Retour : `Result<T, AppError>`.
+- **Règles** : jamais de SQL, jamais de dépendance GraphQL ; services testables indépendamment.
+
+### GraphQL Layer — [api/src/graphql/](api/src/graphql/)
+
+- **Structure** : [context](api/src/graphql/context.rs), [router](api/src/graphql/router.rs), [queries](api/src/graphql/queries/mod.rs), [mutations](api/src/graphql/mutations/mod.rs), [types](api/src/graphql/types/), [inputs](api/src/graphql/inputs.rs), [dataloaders](api/src/graphql/dataloaders/).
+- **GraphQLContext** : `services`, `current_user_id`, dataloaders ; injecté dans chaque resolver.
+- **Resolvers** : n’exécutent jamais de SQL, n’accèdent jamais aux repositories ; appellent uniquement les services.
+
+### REST — [api/src/rest.rs](api/src/rest.rs)
+
+- Routes ex. `/users/{id}`, `/users/{id}/profile`. **Syntaxe Axum 0.7** : `{param}` obligatoire ; `:param` interdit.
+
+### Authentication — [api/src/auth.rs](api/src/auth.rs)
+
+- Header `Authorization: Bearer <token>`. Le middleware résout `current_user_id`, injecté dans le contexte GraphQL ou REST. Les mutations sensibles doivent vérifier l’utilisateur courant.
+
+### Identity Service — [services/identity/](services/identity)
+
+- Signup, login, refresh, logout, sessions. Port **8080**. Redis pour sessions et révocation de tokens. Voir [services/identity/src/main.rs](services/identity/src/main.rs), [services/identity/src/config.rs](services/identity/src/config.rs).
+
+## Base de données et SQLx
+
+- **Migrations** : [db/migrations/](db/migrations/). Commandes : [scripts/migrate.sh](scripts/migrate.sh), `make migrate`. Toute modification de schéma passe par une migration.
+- **SQLx** : requêtes validées à la compilation, fortement typées. Mode offline : `SQLX_OFFLINE=true`. Pool : `common::db::pg_pool` ([crates/common/src/db.rs](crates/common/src/db.rs)).
+
+## Performance
+
+- **GraphQL N+1** : utiliser les DataLoaders ([api/src/graphql/dataloaders/](api/src/graphql/dataloaders/)) pour les relations ; requêtes batch.
+- **Backend** : opérations asynchrones et non bloquantes ; batch queries, connection pooling, cache Redis, réduction des round-trips. Ne jamais bloquer Tokio avec du travail lourd.
+
+## Gestion des erreurs — [api/src/error.rs](api/src/error.rs)
+
+- Type central : **AppError**. Variantes : Validation, Unauthorized, NotFound, Conflict, QuotaExceeded, Blocked, Internal.
+- Les erreurs internes ne doivent jamais exposer d’informations sensibles.
+
+## Qualité Rust et Clippy
+
+- **Rust** : conventions idiomatiques ; pas d’`unwrap` en production, pas de panic non justifié, pas de duplication. Préférer `Result`, `?`, types explicites.
+- **Clippy** : le projet doit passer `cargo clippy --workspace --all-targets --all-features -- -D warnings`. En pratique : `expect_err` plutôt que `err().expect` ; pas de `MutationRoot::default()` pour un struct unité ; ne jamais garder un `std::sync::Mutex` à travers un `await` → utiliser [tokio::sync::Mutex](https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html).
+
+## Conventions de nommage
+
+- Éviter les mots-clés Rust : module [api/src/graphql/types/match_.rs](api/src/graphql/types/match_.rs) → `match_`, type `Match`.
+- Modules → snake_case ; types → PascalCase.
+
+## Tests — [api/src/test_helpers.rs](api/src/test_helpers.rs), [api/src/integration_tests.rs](api/src/integration_tests.rs)
+
+- Tests unitaires (dans les modules) et d’intégration. Couverture : création utilisateur, profil, matching, messagerie, auth.
+- Helpers : `test_state()`, `test_pool()`. Tests async avec Tokio.
+
+## CI — [.github/workflows/ci.yml](.github/workflows/ci.yml)
+
+- Vérifications : formatage (`cargo fmt --check`), lint (clippy `-D warnings`), tests (`cargo test --workspace`), sécurité (Trivy, Gitleaks), build Docker (sur main).
+
+## Git
+
+- Branches : **main**, **dev** ; travail : **feature/\***, **fix/\***. Les PR doivent passer la CI avant merge.
+
+## Règles pour la génération de code (IA)
+
+- Ne jamais modifier l’architecture ni le schéma SQL automatiquement.
+- Ne pas introduire de nouvelles dépendances sans raison.
+- Ne pas générer de code qui casse la compilation.
+- Le code doit : compiler, respecter les couches (domain → repo → service → graphql/rest), respecter les conventions Rust.
+
+## Checklist de validation finale
+
+Avant de considérer le code terminé :
+
+- [ ] `cargo check` OK
+- [ ] `cargo clippy` OK
+- [ ] Les tests passent
+- [ ] Les resolvers n’exécutent pas de SQL
+- [ ] Les repositories ne contiennent pas de logique métier
+- [ ] Les services contiennent la logique métier
+- [ ] Aucun placeholder
+
+## Résultat attendu
+
+Le backend VOW doit rester **cohérent**, **scalable**, **maintenable**, **performant**. Toute modification doit respecter cette architecture. Après chaque modification, mettre à jour la documentation du projet (ex. [README.md](README.md), tous fichiers `.md`, `.mdc`, `.gitignore`, fichiers de documentation ou de configuration annexes si besoin, tels que `CONTRIBUTING.md`, `CHANGELOG.md`, etc.).

@@ -229,6 +229,9 @@ Déclenché manuellement (`workflow_dispatch`) :
 ### Structure du projet
 ```
 vow-backend/
+├── .cursor/
+│   └── rules/          # Règles Cursor (contexte projet, ingénierie)
+│       └── *.mdc        # Fichiers de règles appliqués par l’IDE
 ├── services/           # Microservices
 │   ├── identity/       # Service d'authentification
 │   ├── user/           # Service utilisateur
@@ -338,6 +341,7 @@ Le projet utilise GitHub Actions pour :
 - **[API Documentation](docs/api.md)** - Spécifications des endpoints
 - **[Déploiement](docs/deployment.md)** - Guides de déploiement
 - **[Sécurité](docs/security.md)** - Politiques et bonnes pratiques
+- **Règles Cursor (`.cursor/rules/*.mdc`)** - Contexte technique et fonctionnel du projet, règles d’ingénierie et conventions ; chargées automatiquement par Cursor pour guider l’assistant (voir [vow-backend-project.mdc](.cursor/rules/vow-backend-project.mdc))
 
 ## 📄 Licence
 

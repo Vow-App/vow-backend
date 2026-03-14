@@ -2,6 +2,7 @@
 FROM rustlang/rust:nightly as builder
 WORKDIR /app
 COPY Cargo.toml Cargo.toml
+COPY api api
 COPY crates crates
 COPY services services
 RUN cargo build -p identity --release

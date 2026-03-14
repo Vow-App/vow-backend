@@ -17,7 +17,7 @@
 cargo check --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-# Optional: docker-compose up -d postgres redis && make migrate && cargo run -p api
+# Optional: set DATABASE_URL in .env, docker-compose up -d redis && make migrate && cargo run -p api
 # scripts/e2e_graphql.sh
 ```
 

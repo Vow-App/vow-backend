@@ -191,11 +191,11 @@ Cursor-based pagination is supported in services (e.g. `get_matches_for_user`, `
 
 ## Running locally
 
-1. Start infra: `docker-compose up -d postgres redis`
-2. Apply schema: `make migrate` or run migrations so schema `vow` exists.
-3. Set env and run API:
+1. Set `DATABASE_URL` in `.env` (e.g. Supabase connection string). No Postgres container in this repo.
+2. Start infra: `docker-compose up -d redis` (optional: minio, prometheus, grafana).
+3. Apply schema: `make migrate` or run migrations so schema `vow` exists.
+4. Run API:
    ```bash
-   export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/vow
    cargo run -p api
    ```
 4. Open http://localhost:3000/graphql and POST queries to http://localhost:3000/graphql.

@@ -38,7 +38,7 @@ pub fn build_schema(services: Services) -> ApiSchema {
             SubscriptionLoader::new(services.subscription.clone()),
             tokio::spawn,
         ))
-        .limit_depth(10)
+        .limit_depth(20)
         .limit_complexity(2000)
         .finish()
 }

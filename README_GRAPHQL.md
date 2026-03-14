@@ -4,7 +4,7 @@ GraphQL layer for VOW, aligned to `db/create-data.sql` (schema `vow`). Implement
 
 ## Endpoints
 
-- **GET /graphql** — Simple playground (POST your query to `/graphql`)
+- **GET /graphql** — Redirige vers [Apollo Studio Sandbox](https://studio.apollographql.com/sandbox/explorer) avec l’endpoint local pré-rempli. POST vos requêtes sur `/graphql`.
 - **POST /graphql** — GraphQL queries and mutations
 
 ## Schema and mapping

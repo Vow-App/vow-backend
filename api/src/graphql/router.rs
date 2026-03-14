@@ -1,6 +1,8 @@
 //! Axum router: GraphQL, REST, health, CORS. Frontend calls /graphql; REST for Postman (get user by id, etc.).
 
 use axum::extract::State;
+use axum::http::header::HeaderValue;
+use axum::http::Method;
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::Router;
@@ -49,35 +51,45 @@ pub fn build_app(
         .route("/messages/{id}", get(rest::get_message_by_id))
         .route("/subscriptions/{id}", get(rest::get_subscription_by_id))
         .route("/actions/{id}", get(rest::get_action_by_id));
+    // More specific route first so GET /graphql/schema.graphql is not shadowed
     Router::new()
         .route("/", get(api_info))
         .route("/health", get(health_check))
-        .route("/graphql", get(playground).post(graphql_handler))
+        .route("/graphql/schema.graphql", get(schema_sdl_handler))
+        .route("/graphql", get(redirect_to_apollo_sandbox).post(graphql_handler))
         .merge(rest_routes)
         .with_state(state)
         .layer(cors)
 }
 
 fn cors_layer() -> CorsLayer {
-    let origins = std::env::var("CORS_ORIGINS").ok();
-    if let Some(ref list) = origins {
-        let allowed: Vec<axum::http::HeaderValue> = list
-            .split(',')
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .filter_map(|s| s.parse().ok())
-            .collect();
-        if allowed.is_empty() {
-            CorsLayer::permissive()
-        } else {
-            CorsLayer::new()
-                .allow_origin(allowed)
-                .allow_methods(Any)
-                .allow_headers(Any)
+    // Apollo Studio Sandbox (required for studio.apollographql.com → localhost)
+    const APOLLO_STUDIO_ORIGIN: &str = "https://studio.apollographql.com";
+    let mut allowed: Vec<HeaderValue> = vec![APOLLO_STUDIO_ORIGIN.parse().unwrap()];
+    if let Ok(list) = std::env::var("CORS_ORIGINS") {
+        for s in list.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if let Ok(h) = s.parse::<HeaderValue>() {
+                allowed.push(h);
+            }
         }
     } else {
-        CorsLayer::permissive()
+        // Default dev origins when CORS_ORIGINS is not set (frontend, Expo, etc.)
+        let defaults = [
+            "http://localhost:3000",
+            "http://localhost:8081",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:8081",
+        ];
+        for o in defaults {
+            if let Ok(h) = o.parse::<HeaderValue>() {
+                allowed.push(h);
+            }
+        }
     }
+    CorsLayer::new()
+        .allow_origin(allowed)
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers(Any)
 }
 
 async fn api_info() -> impl axum::response::IntoResponse {
@@ -103,8 +115,23 @@ async fn health_check(State(state): State<AppState>) -> impl axum::response::Int
     )
 }
 
-async fn playground() -> impl axum::response::IntoResponse {
-    axum::response::Html(include_str!("apollo-sandbox.html"))
+/// Redirects to Apollo Studio Sandbox with the local GraphQL endpoint pre-filled.
+async fn redirect_to_apollo_sandbox() -> impl axum::response::IntoResponse {
+    axum::response::Redirect::temporary(
+        "https://studio.apollographql.com/sandbox/explorer?endpoint=http://localhost:3000/graphql",
+    )
+}
+
+/// Returns the GraphQL schema as SDL. Used by frontend codegen without introspection (avoids depth limit).
+async fn schema_sdl_handler(State(state): State<AppState>) -> impl axum::response::IntoResponse {
+    let sdl = state.schema.sdl();
+    (
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "application/graphql; charset=utf-8",
+        )],
+        sdl,
+    )
 }
 
 async fn graphql_handler(

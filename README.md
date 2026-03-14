@@ -120,8 +120,9 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
    ```bash
    make dev
    # ou
-   docker-compose up -d postgres redis minio prometheus grafana
+   docker-compose up -d redis minio prometheus grafana
    ```
+   La BDD est gérée via **Supabase** : définir `DATABASE_URL` dans `.env` (URL de connexion Supabase). Aucun conteneur Postgres dans le compose.
 
 4. **Migration de la base de données**
    ```bash
@@ -137,8 +138,9 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
    # Terminal 2 — Identity (port 8080) — Login/Signup/Logout
    cargo run -p identity
    ```
-   - Redis doit être démarré pour Identity (ex. `docker run -d -p 6379:6379 redis:alpine`).
+   - Redis doit être démarré pour Identity (ex. `docker run -d -p 6379:6379 redis:alpine`). Voir [docs/IDENTITY_REDIS.md](docs/IDENTITY_REDIS.md) pour le rôle de Redis, la config et le dépannage. **Stack Identity seule** : `docker compose -f docker-compose.identity.yml up -d` (Redis `identity-redis` + Identity ; `DATABASE_URL` requis dans `.env`).
    - Autres services (optionnels) : `cargo run -p user`, `cargo run -p profile`, etc.
+   - **Alternative Docker** : définir `DATABASE_URL` dans `.env`, puis `make migrate` et `docker compose up -d redis` (et optionnellement minio, prometheus, grafana). Lancer l’API et Identity en conteneurs : `docker compose up -d identity api`. L’API GraphQL est alors sur `http://localhost:3000/graphql`. (Grafana passe sur le port 3001.)
 
 ### Tests
 
@@ -273,8 +275,8 @@ make docker-push  # Pousser les images vers le registry
 Créer un fichier `.env` basé sur `.env.example` :
 
 ```bash
-# Base de données
-DATABASE_URL=postgresql://postgres:password@localhost:5432/vow
+# Base de données (Supabase recommandé)
+DATABASE_URL=postgresql://postgres.[ref]:[pwd]@aws-0-[region].pooler.supabase.com:6543/postgres?sslmode=require
 
 # Redis
 REDIS_URL=redis://localhost:6379

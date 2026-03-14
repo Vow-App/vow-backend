@@ -62,6 +62,8 @@ cargo run -p identity
 
 **Prérequis** : PostgreSQL (voir `DATABASE_URL`) et **Redis** doivent être accessibles. Sans Redis, Login/Signup/Refresh renvoient **503** avec `{"error": "redis_unavailable"}`.
 
+Documentation dédiée **Identity + Redis** (rôle, configuration, Docker, dépannage) : [docs/IDENTITY_REDIS.md](../../docs/IDENTITY_REDIS.md).
+
 ```bash
 # Exemple : lancer Redis en local (Docker)
 docker run -d -p 6379:6379 redis:alpine

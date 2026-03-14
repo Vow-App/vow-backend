@@ -73,7 +73,24 @@ impl IdentityConfig {
                 pem.to_string()
             }
         } else {
-            std::env::var("JWT_PRIVATE_KEY")?
+            let from_env = std::env::var("JWT_PRIVATE_KEY").unwrap_or_default();
+            let from_env = from_env.trim();
+            if !from_env.is_empty() {
+                from_env.to_string()
+            } else {
+                // Dev/convenience: no key configured → generate ephemeral key (tokens invalid after restart)
+                let mut rng = rand::rngs::OsRng;
+                let priv_key = RsaPrivateKey::new(&mut rng, 2048)
+                    .map_err(|e| anyhow::anyhow!("RSA key gen: {}", e))?;
+                let pem = priv_key
+                    .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
+                    .map_err(|e| anyhow::anyhow!("RSA PEM encode: {}", e))?;
+                tracing::warn!(
+                    "JWT_PRIVATE_KEY and JWT_PRIVATE_KEY_FILE are empty or unset: using an ephemeral key. \
+                     Tokens will be invalid after restart. Set JWT_PRIVATE_KEY (or JWT_PRIVATE_KEY_FILE) for production."
+                );
+                pem.to_string()
+            }
         };
         let jwt_issuer = std::env::var("JWT_ISSUER").unwrap_or_else(|_| "vow-identity".to_string());
         let jwt_audience = std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "vow".to_string());

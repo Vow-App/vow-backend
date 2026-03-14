@@ -2,13 +2,11 @@
 
 ## Local migrations
 
-Set `DATABASE_URL` and run:
+Set `DATABASE_URL` (typically your Supabase connection string) and run:
 
 - `sqlx migrate run`
 
-For local Docker Compose, the default `DATABASE_URL` is:
-
-- `postgresql://postgres:postgres@localhost:5432/vow`
+There is no Postgres container in this repo's Docker Compose; the backend uses **Supabase** for the database. If you run your own Postgres locally, use a URL like `postgresql://postgres:postgres@localhost:5432/vow`.
 
 ## Seed data (insert-data.sql)
 

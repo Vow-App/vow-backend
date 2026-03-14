@@ -121,7 +121,7 @@ jobs:
 
       - name: Coverage (temporary 30% minimum; main.rs excluded)
         run: |
-          cargo install cargo-llvm-cov --locked
+          cargo install cargo-llvm-cov --locked --force
           EXCLUDE="--exclude user --exclude profile --exclude matching --exclude interaction --exclude messaging-api --exclude messaging-gateway --exclude media --exclude notification --exclude subscription --exclude moderation --exclude analytics"
           IGNORE_MAIN="--ignore-filename-regex 'main\\.rs$'"
           if command -v cargo-nextest >/dev/null 2>&1; then

@@ -195,7 +195,8 @@ Déclenché manuellement (`workflow_dispatch`) :
 
 - **GraphQL** :  
   - Endpoint : `POST /graphql` (voir `README_GRAPHQL.md` pour le détail des queries/mutations CRUD : users, profiles, matches, messages, media, subscriptions, actions).  
-  - Playground : `GET /graphql`.  
+  - Sandbox : `GET /graphql` redirige vers [Apollo Studio Sandbox](https://studio.apollographql.com/sandbox/explorer) (endpoint local pré-rempli).  
+  - Schéma SDL (pour le codegen frontend) : `GET /graphql/schema.graphql`.  
 - **Identity** : REST sur `:8080` (`/auth/signup`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/sessions`, …).  
 - **Postman** : voir `postman/README.md` pour l’environnement `VOW Local` et les collections `VOW GraphQL API` + `Identity`.
 

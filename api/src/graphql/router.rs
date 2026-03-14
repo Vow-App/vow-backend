@@ -2,8 +2,8 @@
 
 use axum::extract::State;
 use axum::http::header::HeaderValue;
-use axum::http::Method;
 use axum::http::HeaderMap;
+use axum::http::Method;
 use axum::routing::get;
 use axum::Router;
 
@@ -56,7 +56,10 @@ pub fn build_app(
         .route("/", get(api_info))
         .route("/health", get(health_check))
         .route("/graphql/schema.graphql", get(schema_sdl_handler))
-        .route("/graphql", get(redirect_to_apollo_sandbox).post(graphql_handler))
+        .route(
+            "/graphql",
+            get(redirect_to_apollo_sandbox).post(graphql_handler),
+        )
         .merge(rest_routes)
         .with_state(state)
         .layer(cors)

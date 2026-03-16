@@ -68,6 +68,29 @@ pub async fn get_matches_for_user(
     Ok(rows)
 }
 
+/// Find an active (non-deleted) match between two users. Uses canonical order (min, max of UUIDs).
+pub async fn find_active_match_between(
+    pool: &PgPool,
+    user_a: Uuid,
+    user_b: Uuid,
+) -> Result<Option<Match>, sqlx::Error> {
+    let (u1, u2) = if user_a <= user_b {
+        (user_a, user_b)
+    } else {
+        (user_b, user_a)
+    };
+    sqlx::query_as::<_, Match>(
+        r#"
+        SELECT * FROM vow.matches
+        WHERE user_one_id = $1 AND user_two_id = $2 AND is_deleted = false
+        "#,
+    )
+    .bind(u1)
+    .bind(u2)
+    .fetch_optional(pool)
+    .await
+}
+
 pub async fn create_match(
     pool: &PgPool,
     user_one_id: Uuid,

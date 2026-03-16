@@ -40,13 +40,30 @@ impl MatchService {
             .map_err(Into::into)
     }
 
+    /// Create a match between two users. Stores (user_one_id, user_two_id) in canonical order (min, max UUID) for idempotence.
     pub async fn create_match(
         &self,
         user_one_id: Uuid,
         user_two_id: Uuid,
         match_score: f64,
     ) -> Result<Match, AppError> {
-        match_repo::create_match(&self.pool, user_one_id, user_two_id, match_score)
+        let (u1, u2) = if user_one_id <= user_two_id {
+            (user_one_id, user_two_id)
+        } else {
+            (user_two_id, user_one_id)
+        };
+        match_repo::create_match(&self.pool, u1, u2, match_score)
+            .await
+            .map_err(Into::into)
+    }
+
+    /// Returns an active match between two users if one exists (order-agnostic).
+    pub async fn find_active_match_between(
+        &self,
+        user_a: Uuid,
+        user_b: Uuid,
+    ) -> Result<Option<Match>, AppError> {
+        match_repo::find_active_match_between(&self.pool, user_a, user_b)
             .await
             .map_err(Into::into)
     }

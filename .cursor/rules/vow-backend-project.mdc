@@ -176,6 +176,7 @@ Chaque couche a une responsabilité unique. Fichiers principaux : [api/src/domai
 ## Git
 
 - Branches : **main**, **dev** ; travail : **feature/\***, **fix/\***. Les PR doivent passer la CI avant merge.
+- **Auteur des commits** : tous les commits faits par l’IA doivent être signés **Ahmed Aharouite** (jamais Cursor). Utiliser `git commit --author="Ahmed Aharouite <ahmed.aharouite@example.com>"` (ou l’email configuré du projet) pour chaque commit.
 
 ## Règles pour la génération de code (IA)
 

@@ -35,16 +35,16 @@ Un match n’est créé aujourd’hui que via la mutation manuelle `createMatch`
 
 ## Livrables (checklist)
 
-- [ ] Logique « mutual like → create_match » dans ActionService (ou MutualMatchService) après create_action.
-- [ ] Gestion des doublons (vérification existence match avant création).
-- [ ] Contrainte ou vérification en base pour idempotence.
-- [ ] Tests : scénario A like B, puis B like A → un match existe et est retournable via `matches_for_user` pour A et B. Aucun doublon.
+- [x] Logique « mutual like → create_match » dans ActionService (ou MutualMatchService) après create_action.
+- [x] Gestion des doublons (vérification existence match avant création).
+- [x] Contrainte ou vérification en base pour idempotence.
+- [x] Tests : scénario A like B, puis B like A → un match existe et est retournable via `matches_for_user` pour A et B. Aucun doublon.
 
 ## Critères d’acceptation
 
-- [ ] Lorsque deux utilisateurs se likent mutuellement (dans un ordre quelconque), un match est créé automatiquement.
-- [ ] Les deux utilisateurs peuvent accéder à la conversation (`messages_for_match`).
-- [ ] Aucun doublon de match n’est créé (idempotence).
+- [x] Lorsque deux utilisateurs se likent mutuellement (dans un ordre quelconque), un match est créé automatiquement.
+- [x] Les deux utilisateurs peuvent accéder à la conversation (`messages_for_match`).
+- [x] Aucun doublon de match n’est créé (idempotence).
 
 ## Références
 

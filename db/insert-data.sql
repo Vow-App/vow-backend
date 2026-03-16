@@ -593,7 +593,7 @@ from
       1000
   ) u;
 
--- 9) matches (~500)
+-- 9) matches (~500). Canonical order (user_one_id < user_two_id) for unique constraint.
 insert into
   vow.matches (id, user_one_id, user_two_id, match_score)
 select
@@ -617,7 +617,7 @@ from
       vow.users
     limit
       1000
-  ) b on a.id <> b.id
+  ) b on a.id < b.id
 where
   random() < 0.01
 limit

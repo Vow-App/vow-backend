@@ -1,6 +1,9 @@
 //! Postgres enums from create-data.sql (vow schema). Exact label casing.
 
 use serde::{Deserialize, Serialize};
+use sqlx::decode::Decode;
+use sqlx::encode::{Encode, IsNull};
+use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, PgValueRef, Postgres};
 use sqlx::Type;
 
 /// PostgreSQL peut renvoyer le type comme "account_status_enum" (sans schéma).
@@ -124,8 +127,7 @@ pub enum MediaType {
     Audio,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.action_type_enum", rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActionType {
     Like,
     Pass,
@@ -137,12 +139,104 @@ pub enum ActionType {
     Block,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.origin_enum", rename_all = "lowercase")]
+impl ActionType {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            ActionType::Like => "like",
+            ActionType::Pass => "pass",
+            ActionType::SuperLike => "super_like",
+            ActionType::SuperMessage => "super_message",
+            ActionType::Revert => "revert",
+            ActionType::Delete => "delete",
+            ActionType::Report => "report",
+            ActionType::Block => "block",
+        }
+    }
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "like" => ActionType::Like,
+            "pass" => ActionType::Pass,
+            "super_like" => ActionType::SuperLike,
+            "super_message" => ActionType::SuperMessage,
+            "revert" => ActionType::Revert,
+            "delete" => ActionType::Delete,
+            "report" => ActionType::Report,
+            "block" => ActionType::Block,
+            _ => return Err(format!("unknown action_type: {}", s).into()),
+        })
+    }
+}
+
+/// DB enum uses snake_case ('swipe_deck', 'top_picks').
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Origin {
     SwipeDeck,
     Explore,
     TopPicks,
+}
+
+impl Origin {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            Origin::SwipeDeck => "swipe_deck",
+            Origin::Explore => "explore",
+            Origin::TopPicks => "top_picks",
+        }
+    }
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "swipe_deck" => Origin::SwipeDeck,
+            "explore" => Origin::Explore,
+            "top_picks" => Origin::TopPicks,
+            _ => return Err(format!("unknown origin: {}", s).into()),
+        })
+    }
+}
+
+// Accept both qualified and unqualified type names so decode works when Postgres
+// reports e.g. "action_type_enum" instead of "vow.action_type_enum".
+impl Type<Postgres> for ActionType {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.action_type_enum")
+    }
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("action_type_enum")
+    }
+}
+
+impl Type<Postgres> for Origin {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.origin_enum")
+    }
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("origin_enum")
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for ActionType {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for ActionType {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for Origin {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for Origin {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

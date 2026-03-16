@@ -100,7 +100,7 @@ Une fois les P0 et P1 livrés, le produit permet un cycle complet : inscription 
 | **Fonctionnalités** | Signup (insert `vow.users` + JWT), login, refresh token, logout, sessions en Redis, révocation. JWT (RSA), JWKS, Argon2, rate limiting sur signup. |
 | **Config** | `IdentityConfig::from_env()` : DATABASE_URL, REDIS_URL, JWT keys, TTL, argon2 salt, refresh pepper. |
 | **Fichiers clés** | `services/identity/src/main.rs`, `config.rs`, `auth.rs`, `middleware.rs`, `security.rs`. |
-| **Schéma** | `identity.sessions`, `identity.refresh_tokens`, `identity.login_attempts`, `identity.idempotency_keys` (migrations 0100–0105). |
+| **Schéma** | `identity.sessions`, `identity.refresh_tokens`, `identity.login_attempts`, `identity.idempotency_keys` (migrations 0100–0104). |
 
 ### 4.2 Utilisateurs
 

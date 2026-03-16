@@ -7,6 +7,7 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
 ## 🌟 Fonctionnalités principales
 
 ### 🤝 Matching intelligent
+- **Match automatique** : lorsqu’ils se likent mutuellement (like ou super like), un match est créé automatiquement et les deux utilisateurs accèdent à la conversation sans action supplémentaire
 - **Algorithme de compatibilité** avancé basé sur les préférences et le comportement
 - **Suggestions personnalisées** en temps réel
 - **Super likes** et **boosts** pour augmenter la visibilité

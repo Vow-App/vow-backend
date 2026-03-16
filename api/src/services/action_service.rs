@@ -1,4 +1,4 @@
-//! Action service — swipe (create action), check blocked.
+//! Action service — swipe (create action), check blocked, mutual like → auto-create match.
 
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -6,15 +6,20 @@ use uuid::Uuid;
 use crate::domain::{Action, ActionType, Origin};
 use crate::error::AppError;
 use crate::repositories::{action_repo, support_repo};
+use crate::services::MatchService;
 
 #[derive(Clone)]
 pub struct ActionService {
     pool: PgPool,
+    match_service: MatchService,
 }
 
 impl ActionService {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, match_service: MatchService) -> Self {
+        Self {
+            pool,
+            match_service,
+        }
     }
 
     pub async fn get_action(&self, id: Uuid) -> Result<Option<Action>, AppError> {
@@ -37,7 +42,7 @@ impl ActionService {
         {
             return Err(AppError::Blocked);
         }
-        action_repo::create(
+        let action = action_repo::create(
             &self.pool,
             actor_id,
             target_id,
@@ -46,7 +51,37 @@ impl ActionService {
             metadata,
         )
         .await
-        .map_err(Into::into)
+        .map_err(AppError::from)?;
+        if matches!(action_type, ActionType::Like | ActionType::SuperLike) {
+            self.ensure_mutual_match_if_any(actor_id, target_id).await?;
+        }
+        Ok(action)
+    }
+
+    /// If target has already liked/superliked actor, create a match between them (no duplicate).
+    async fn ensure_mutual_match_if_any(
+        &self,
+        actor_id: Uuid,
+        target_id: Uuid,
+    ) -> Result<(), AppError> {
+        let reciprocal = action_repo::exists_like_or_superlike_from_to(&self.pool, target_id, actor_id)
+            .await
+            .map_err(AppError::from)?;
+        if !reciprocal {
+            return Ok(());
+        }
+        let existing = self
+            .match_service
+            .find_active_match_between(actor_id, target_id)
+            .await?;
+        if existing.is_some() {
+            return Ok(());
+        }
+        let _ = self
+            .match_service
+            .create_match(actor_id, target_id, 1.0)
+            .await?;
+        Ok(())
     }
 
     pub async fn is_blocked(&self, user_id: Uuid, target_id: Uuid) -> Result<bool, AppError> {

@@ -1,5 +1,6 @@
 //! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
 
+use crate::domain::{ActionType, Origin};
 use crate::graphql::context::{GraphQLContext, Services};
 use crate::graphql::dataloaders::{
     MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
@@ -328,8 +329,65 @@ async fn action_repo_and_service() {
         .await
         .unwrap();
     assert!(r.is_none());
-    let svc = ActionService::new(pool);
+    let match_svc = MatchService::new(pool.clone());
+    let svc = ActionService::new(pool, match_svc);
     assert!(svc.get_action(Uuid::nil()).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn mutual_like_creates_match_no_duplicate() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let user_a = Uuid::new_v4();
+    let user_b = Uuid::new_v4();
+    sqlx::query(
+        r#"
+        INSERT INTO vow.users (id, email, account_status, created_at, updated_at)
+        VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now()),
+               ($3, $4, 'activated'::vow.account_status_enum, now(), now())
+        "#,
+    )
+    .bind(user_a)
+    .bind(format!("mutual-a-{}@test.vow", user_a))
+    .bind(user_b)
+    .bind(format!("mutual-b-{}@test.vow", user_b))
+    .execute(&pool)
+    .await
+    .expect("insert users");
+
+    let match_svc = MatchService::new(pool.clone());
+    let action_svc = ActionService::new(pool.clone(), match_svc.clone());
+
+    // A likes B (no match yet)
+    action_svc
+        .create_action(user_a, user_b, ActionType::Like, Origin::SwipeDeck, None)
+        .await
+        .expect("create_action A→B");
+    let matches_a = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
+    assert!(matches_a.is_empty(), "A should have no match before B likes back");
+
+    // B likes A → mutual like → match created
+    action_svc
+        .create_action(user_b, user_a, ActionType::Like, Origin::SwipeDeck, None)
+        .await
+        .expect("create_action B→A");
+    let matches_a = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
+    let matches_b = match_svc.get_matches_for_user(user_b, 10, None).await.unwrap();
+    assert_eq!(matches_a.len(), 1, "A should have one match");
+    assert_eq!(matches_b.len(), 1, "B should have one match");
+    assert_eq!(matches_a[0].id, matches_b[0].id, "same match for both users");
+
+    // Idempotence: B likes A again → no duplicate match
+    action_svc
+        .create_action(user_b, user_a, ActionType::Like, Origin::SwipeDeck, None)
+        .await
+        .expect("create_action B→A again");
+    let matches_a2 = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
+    let matches_b2 = match_svc.get_matches_for_user(user_b, 10, None).await.unwrap();
+    assert_eq!(matches_a2.len(), 1, "still one match for A");
+    assert_eq!(matches_b2.len(), 1, "still one match for B");
+    assert_eq!(matches_a2[0].id, matches_a[0].id, "same match id");
 }
 
 #[tokio::test]

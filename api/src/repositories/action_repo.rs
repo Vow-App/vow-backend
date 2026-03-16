@@ -37,6 +37,28 @@ pub async fn create(
     Ok(row)
 }
 
+/// Returns true if there exists at least one action of type Like or SuperLike from actor_id to target_id.
+pub async fn exists_like_or_superlike_from_to(
+    pool: &PgPool,
+    actor_id: Uuid,
+    target_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let row = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS(
+            SELECT 1 FROM vow.actions
+            WHERE actor_id = $1 AND target_id = $2
+              AND action_type IN ('like', 'super_like')
+        )
+        "#,
+    )
+    .bind(actor_id)
+    .bind(target_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}
+
 /// Delete an action by id and actor. Returns the deleted action.
 pub async fn delete_action(pool: &PgPool, id: Uuid, actor_id: Uuid) -> Result<Action, sqlx::Error> {
     let row = sqlx::query_as::<_, Action>(

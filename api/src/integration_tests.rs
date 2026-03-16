@@ -364,27 +364,48 @@ async fn mutual_like_creates_match_no_duplicate() {
         .create_action(user_a, user_b, ActionType::Like, Origin::SwipeDeck, None)
         .await
         .expect("create_action A→B");
-    let matches_a = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
-    assert!(matches_a.is_empty(), "A should have no match before B likes back");
+    let matches_a = match_svc
+        .get_matches_for_user(user_a, 10, None)
+        .await
+        .unwrap();
+    assert!(
+        matches_a.is_empty(),
+        "A should have no match before B likes back"
+    );
 
     // B likes A → mutual like → match created
     action_svc
         .create_action(user_b, user_a, ActionType::Like, Origin::SwipeDeck, None)
         .await
         .expect("create_action B→A");
-    let matches_a = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
-    let matches_b = match_svc.get_matches_for_user(user_b, 10, None).await.unwrap();
+    let matches_a = match_svc
+        .get_matches_for_user(user_a, 10, None)
+        .await
+        .unwrap();
+    let matches_b = match_svc
+        .get_matches_for_user(user_b, 10, None)
+        .await
+        .unwrap();
     assert_eq!(matches_a.len(), 1, "A should have one match");
     assert_eq!(matches_b.len(), 1, "B should have one match");
-    assert_eq!(matches_a[0].id, matches_b[0].id, "same match for both users");
+    assert_eq!(
+        matches_a[0].id, matches_b[0].id,
+        "same match for both users"
+    );
 
     // Idempotence: B likes A again → no duplicate match
     action_svc
         .create_action(user_b, user_a, ActionType::Like, Origin::SwipeDeck, None)
         .await
         .expect("create_action B→A again");
-    let matches_a2 = match_svc.get_matches_for_user(user_a, 10, None).await.unwrap();
-    let matches_b2 = match_svc.get_matches_for_user(user_b, 10, None).await.unwrap();
+    let matches_a2 = match_svc
+        .get_matches_for_user(user_a, 10, None)
+        .await
+        .unwrap();
+    let matches_b2 = match_svc
+        .get_matches_for_user(user_b, 10, None)
+        .await
+        .unwrap();
     assert_eq!(matches_a2.len(), 1, "still one match for A");
     assert_eq!(matches_b2.len(), 1, "still one match for B");
     assert_eq!(matches_a2[0].id, matches_a[0].id, "same match id");

@@ -64,9 +64,10 @@ impl ActionService {
         actor_id: Uuid,
         target_id: Uuid,
     ) -> Result<(), AppError> {
-        let reciprocal = action_repo::exists_like_or_superlike_from_to(&self.pool, target_id, actor_id)
-            .await
-            .map_err(AppError::from)?;
+        let reciprocal =
+            action_repo::exists_like_or_superlike_from_to(&self.pool, target_id, actor_id)
+                .await
+                .map_err(AppError::from)?;
         if !reciprocal {
             return Ok(());
         }

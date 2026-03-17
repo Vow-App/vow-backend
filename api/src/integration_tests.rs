@@ -1,12 +1,14 @@
 //! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
 
 use crate::domain::{ActionType, Origin};
+use crate::error::AppError;
 use crate::graphql::context::{GraphQLContext, Services};
 use crate::graphql::dataloaders::{
     MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
 };
 use crate::graphql::router;
 use crate::graphql::schema;
+use crate::quota::FREE_DAILY_LIKES_LIMIT;
 use crate::repositories;
 use crate::services::{
     ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
@@ -330,7 +332,8 @@ async fn action_repo_and_service() {
         .unwrap();
     assert!(r.is_none());
     let match_svc = MatchService::new(pool.clone());
-    let svc = ActionService::new(pool, match_svc);
+    let subscription_svc = SubscriptionService::new(pool.clone());
+    let svc = ActionService::new(pool, match_svc, subscription_svc);
     assert!(svc.get_action(Uuid::nil()).await.unwrap().is_none());
 }
 
@@ -357,7 +360,8 @@ async fn mutual_like_creates_match_no_duplicate() {
     .expect("insert users");
 
     let match_svc = MatchService::new(pool.clone());
-    let action_svc = ActionService::new(pool.clone(), match_svc.clone());
+    let subscription_svc = SubscriptionService::new(pool.clone());
+    let action_svc = ActionService::new(pool.clone(), match_svc.clone(), subscription_svc);
 
     // A likes B (no match yet)
     action_svc
@@ -409,6 +413,143 @@ async fn mutual_like_creates_match_no_duplicate() {
     assert_eq!(matches_a2.len(), 1, "still one match for A");
     assert_eq!(matches_b2.len(), 1, "still one match for B");
     assert_eq!(matches_a2[0].id, matches_a[0].id, "same match id");
+}
+
+#[tokio::test]
+async fn quota_like_under_limit_succeeds() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let actor = Uuid::new_v4();
+    let target = Uuid::new_v4();
+    sqlx::query(
+        r#"
+        INSERT INTO vow.users (id, email, account_status, created_at, updated_at)
+        VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now()),
+               ($3, $4, 'activated'::vow.account_status_enum, now(), now())
+        "#,
+    )
+    .bind(actor)
+    .bind(format!("quota-actor-{}@test.vow", actor))
+    .bind(target)
+    .bind(format!("quota-target-{}@test.vow", target))
+    .execute(&pool)
+    .await
+    .expect("insert users");
+    let match_svc = MatchService::new(pool.clone());
+    let subscription_svc = SubscriptionService::new(pool.clone());
+    let action_svc = ActionService::new(pool.clone(), match_svc, subscription_svc);
+    let action = action_svc
+        .create_action(actor, target, ActionType::Like, Origin::SwipeDeck, None)
+        .await
+        .expect("first like should succeed");
+    assert_eq!(action.actor_id, actor);
+    assert_eq!(action.action_type, ActionType::Like);
+}
+
+#[tokio::test]
+async fn quota_like_exceeded_returns_quota_exceeded() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let actor = Uuid::new_v4();
+    let limit = FREE_DAILY_LIKES_LIMIT as usize;
+    let mut target_ids = Vec::with_capacity(limit + 1);
+    sqlx::query(
+        "INSERT INTO vow.users (id, email, account_status, created_at, updated_at) VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now())",
+    )
+    .bind(actor)
+    .bind(format!("quota-ex-actor-{}@test.vow", actor))
+    .execute(&pool)
+    .await
+    .expect("insert actor");
+    for i in 0..=limit {
+        let t = Uuid::new_v4();
+        target_ids.push(t);
+        sqlx::query(
+            "INSERT INTO vow.users (id, email, account_status, created_at, updated_at) VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now())",
+        )
+        .bind(t)
+        .bind(format!("quota-ex-target-{}-{}@test.vow", i, t))
+        .execute(&pool)
+        .await
+        .expect("insert target");
+    }
+    let match_svc = MatchService::new(pool.clone());
+    let subscription_svc = SubscriptionService::new(pool.clone());
+    let action_svc = ActionService::new(pool.clone(), match_svc, subscription_svc);
+    for (i, &target_id) in target_ids.iter().take(limit).enumerate() {
+        action_svc
+            .create_action(actor, target_id, ActionType::Like, Origin::SwipeDeck, None)
+            .await
+            .unwrap_or_else(|e| panic!("like {} should succeed: {:?}", i + 1, e));
+    }
+    let err = action_svc
+        .create_action(
+            actor,
+            target_ids[limit],
+            ActionType::Like,
+            Origin::SwipeDeck,
+            None,
+        )
+        .await
+        .expect_err("11th like (free limit 10) should fail");
+    assert!(
+        matches!(err, AppError::QuotaExceeded(_)),
+        "expected QuotaExceeded, got {:?}",
+        err
+    );
+}
+
+#[tokio::test]
+async fn quota_platinum_unlimited_likes_succeed() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let actor = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO vow.users (id, email, account_status, created_at, updated_at) VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now())",
+    )
+    .bind(actor)
+    .bind(format!("quota-plat-actor-{}@test.vow", actor))
+    .execute(&pool)
+    .await
+    .expect("insert actor");
+    let expires_at = chrono::Utc::now() + chrono::Duration::days(30);
+    sqlx::query(
+        r#"
+        INSERT INTO vow.subscriptions (id, user_id, tier, status, billing_cycle, expires_at, created_at)
+        VALUES (gen_random_uuid(), $1, 'platinum'::vow.subscription_tier_enum, 'activated'::vow.subscription_status_enum, 'monthly'::vow.billing_cycle_enum, $2, now())
+        "#,
+    )
+    .bind(actor)
+    .bind(expires_at)
+    .execute(&pool)
+    .await
+    .expect("insert platinum subscription");
+    let match_svc = MatchService::new(pool.clone());
+    let subscription_svc = SubscriptionService::new(pool.clone());
+    let action_svc = ActionService::new(pool.clone(), match_svc, subscription_svc);
+    let n = 15_usize;
+    for i in 0..n {
+        let t = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO vow.users (id, email, account_status, created_at, updated_at) VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now())",
+        )
+        .bind(t)
+        .bind(format!("quota-plat-target-{}-{}@test.vow", i, t))
+        .execute(&pool)
+        .await
+        .expect("insert target");
+        action_svc
+            .create_action(actor, t, ActionType::Like, Origin::SwipeDeck, None)
+            .await
+            .unwrap_or_else(|e| panic!("platinum like {} should succeed: {:?}", i + 1, e));
+    }
+    let count = repositories::support_repo::count_like_superlike_today(&pool, actor)
+        .await
+        .unwrap();
+    assert_eq!(count, n as i64, "all likes counted");
 }
 
 #[tokio::test]

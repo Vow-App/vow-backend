@@ -1,24 +1,31 @@
-//! Action service — swipe (create action), check blocked, mutual like → auto-create match.
+//! Action service — swipe (create action), check blocked, quota, mutual like → auto-create match.
 
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::domain::{Action, ActionType, Origin};
 use crate::error::AppError;
+use crate::quota::{self, daily_likes_limit};
 use crate::repositories::{action_repo, support_repo};
-use crate::services::MatchService;
+use crate::services::{MatchService, SubscriptionService};
 
 #[derive(Clone)]
 pub struct ActionService {
     pool: PgPool,
     match_service: MatchService,
+    subscription_service: SubscriptionService,
 }
 
 impl ActionService {
-    pub fn new(pool: PgPool, match_service: MatchService) -> Self {
+    pub fn new(
+        pool: PgPool,
+        match_service: MatchService,
+        subscription_service: SubscriptionService,
+    ) -> Self {
         Self {
             pool,
             match_service,
+            subscription_service,
         }
     }
 
@@ -41,6 +48,24 @@ impl ActionService {
             .map_err(AppError::from)?
         {
             return Err(AppError::Blocked);
+        }
+        if matches!(action_type, ActionType::Like | ActionType::SuperLike) {
+            let subscription = self
+                .subscription_service
+                .get_active_for_user(actor_id)
+                .await?;
+            let limit = daily_likes_limit(subscription.as_ref().map(|s| s.tier));
+            if limit != quota::UNLIMITED {
+                let count = support_repo::count_like_superlike_today(&self.pool, actor_id)
+                    .await
+                    .map_err(AppError::from)?;
+                if count >= limit {
+                    return Err(AppError::QuotaExceeded(format!(
+                        "Quota journalier de likes atteint ({}/{} utilisés aujourd'hui).",
+                        count, limit
+                    )));
+                }
+            }
         }
         let action = action_repo::create(
             &self.pool,
@@ -83,6 +108,19 @@ impl ActionService {
             .create_match(actor_id, target_id, 1.0)
             .await?;
         Ok(())
+    }
+
+    /// Returns (likes_used_today, daily_limit). limit is -1 for unlimited.
+    pub async fn get_daily_quota_status(&self, user_id: Uuid) -> Result<(i64, i64), AppError> {
+        let subscription = self
+            .subscription_service
+            .get_active_for_user(user_id)
+            .await?;
+        let limit = daily_likes_limit(subscription.as_ref().map(|s| s.tier));
+        let used = support_repo::count_like_superlike_today(&self.pool, user_id)
+            .await
+            .map_err(AppError::from)?;
+        Ok((used, limit))
     }
 
     pub async fn is_blocked(&self, user_id: Uuid, target_id: Uuid) -> Result<bool, AppError> {

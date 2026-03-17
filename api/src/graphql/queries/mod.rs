@@ -26,6 +26,25 @@ pub struct QueryRoot;
 
 #[Object]
 impl QueryRoot {
+    /// Daily likes quota for the current user (used today, limit). Null if not authenticated.
+    async fn my_daily_quota(&self, ctx: &Context<'_>) -> Result<Option<DailyQuotaInfo>> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let user_id = match gctx.current_user_id {
+            Some(id) => id,
+            None => return Ok(None),
+        };
+        let (used, limit) = gctx
+            .services
+            .action
+            .get_daily_quota_status(user_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(Some(DailyQuotaInfo {
+            likes_used_today: used as i32,
+            likes_limit: limit as i32,
+        }))
+    }
+
     /// Current authenticated user (from JWT). Null if not authenticated.
     async fn me(&self, ctx: &Context<'_>) -> Result<Option<User>> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;

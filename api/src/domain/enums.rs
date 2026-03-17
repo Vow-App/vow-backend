@@ -239,29 +239,148 @@ impl<'q> Encode<'q, Postgres> for Origin {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.subscription_tier_enum", rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionTier {
     Plus,
     Gold,
     Platinum,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.subscription_status_enum", rename_all = "lowercase")]
+impl SubscriptionTier {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            SubscriptionTier::Plus => "plus",
+            SubscriptionTier::Gold => "gold",
+            SubscriptionTier::Platinum => "platinum",
+        }
+    }
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "plus" => SubscriptionTier::Plus,
+            "gold" => SubscriptionTier::Gold,
+            "platinum" => SubscriptionTier::Platinum,
+            _ => return Err(format!("unknown subscription_tier: {}", s).into()),
+        })
+    }
+}
+
+impl Type<Postgres> for SubscriptionTier {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.subscription_tier_enum")
+    }
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("subscription_tier_enum")
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for SubscriptionTier {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for SubscriptionTier {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionStatus {
     Activated,
     Expired,
     PastDue,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.billing_cycle_enum", rename_all = "lowercase")]
+impl SubscriptionStatus {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            SubscriptionStatus::Activated => "activated",
+            SubscriptionStatus::Expired => "expired",
+            SubscriptionStatus::PastDue => "past_due",
+        }
+    }
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "activated" => SubscriptionStatus::Activated,
+            "expired" => SubscriptionStatus::Expired,
+            "past_due" => SubscriptionStatus::PastDue,
+            _ => return Err(format!("unknown subscription_status: {}", s).into()),
+        })
+    }
+}
+
+impl Type<Postgres> for SubscriptionStatus {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.subscription_status_enum")
+    }
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("subscription_status_enum")
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for SubscriptionStatus {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for SubscriptionStatus {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BillingCycle {
     Weekly,
     Monthly,
     Semiannually,
     Annually,
+}
+
+impl BillingCycle {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            BillingCycle::Weekly => "weekly",
+            BillingCycle::Monthly => "monthly",
+            BillingCycle::Semiannually => "semiannually",
+            BillingCycle::Annually => "annually",
+        }
+    }
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "weekly" => BillingCycle::Weekly,
+            "monthly" => BillingCycle::Monthly,
+            "semiannually" => BillingCycle::Semiannually,
+            "annually" => BillingCycle::Annually,
+            _ => return Err(format!("unknown billing_cycle: {}", s).into()),
+        })
+    }
+}
+
+impl Type<Postgres> for BillingCycle {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.billing_cycle_enum")
+    }
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("billing_cycle_enum")
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for BillingCycle {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for BillingCycle {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

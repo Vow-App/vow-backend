@@ -164,14 +164,15 @@ async fn graphql_handler(
 /// Build services from pool (for main.rs wiring).
 pub fn make_services(pool: PgPool) -> Services {
     let match_ = MatchService::new(pool.clone());
+    let subscription = SubscriptionService::new(pool.clone());
     Services {
         user: UserService::new(pool.clone()),
         profile: ProfileService::new(pool.clone()),
         match_: match_.clone(),
         message: MessageService::new(pool.clone()),
         media: MediaService::new(pool.clone()),
-        action: ActionService::new(pool.clone(), match_),
-        subscription: SubscriptionService::new(pool.clone()),
+        action: ActionService::new(pool.clone(), match_, subscription.clone()),
+        subscription,
         support: SupportService::new(pool.clone()),
     }
 }

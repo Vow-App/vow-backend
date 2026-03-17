@@ -4,6 +4,7 @@ pub mod auth;
 pub mod domain;
 pub mod error;
 pub mod graphql;
+pub mod quota;
 pub mod repositories;
 pub mod rest;
 pub mod services;

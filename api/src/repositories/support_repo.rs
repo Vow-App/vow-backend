@@ -15,6 +15,23 @@ pub async fn get_daily_quota(
         .await
 }
 
+/// Count of like and super_like actions by this user today (UTC).
+pub async fn count_like_superlike_today(pool: &PgPool, user_id: Uuid) -> Result<i64, sqlx::Error> {
+    let row: (i64,) = sqlx::query_as(
+        r#"
+        SELECT COUNT(*)::bigint
+        FROM vow.actions
+        WHERE actor_id = $1
+          AND action_type IN ('like', 'super_like')
+          AND (created_at AT TIME ZONE 'UTC')::date = (current_timestamp AT TIME ZONE 'UTC')::date
+        "#,
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(row.0)
+}
+
 pub async fn get_user_wallet(
     pool: &PgPool,
     user_id: Uuid,

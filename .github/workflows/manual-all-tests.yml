@@ -1,4 +1,4 @@
-name: Manual all tests (lint_test style)
+name: Manual all tests (test only)
 
 on:
   workflow_dispatch:
@@ -47,8 +47,6 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@0f1b44df7e9cbb178d781a242338dfa5e243ad7f
-        with:
-          components: rustfmt, clippy
 
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --no-default-features --features postgres || true
@@ -65,12 +63,6 @@ jobs:
 
       - name: Run migrations
         run: sqlx migrate run --source ./db/migrations
-
-      - name: Fmt
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Test (all)
         run: |

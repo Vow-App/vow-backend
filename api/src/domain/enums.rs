@@ -456,13 +456,61 @@ pub enum Badge {
     PremiumSubscriber,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "interested_in_enum", rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InterestedIn {
     Men,
     Women,
     BeyondBinary,
     Everyone,
+}
+
+impl InterestedIn {
+    fn to_db_str(self) -> &'static str {
+        match self {
+            InterestedIn::Men => "men",
+            InterestedIn::Women => "women",
+            InterestedIn::BeyondBinary => "beyond_binary",
+            InterestedIn::Everyone => "everyone",
+        }
+    }
+
+    fn from_db_str(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(match s {
+            "men" => InterestedIn::Men,
+            "women" => InterestedIn::Women,
+            "beyond_binary" => InterestedIn::BeyondBinary,
+            "everyone" => InterestedIn::Everyone,
+            _ => return Err(format!("unknown interested_in: {}", s).into()),
+        })
+    }
+}
+
+// Accept both qualified and unqualified Postgres enum type names.
+//
+// Some environments expose the type as `interested_in_enum` (no schema),
+// others as `vow.interested_in_enum`. SQLx uses `type_name()` during
+// parameter binding, so we need compatibility for both.
+impl Type<Postgres> for InterestedIn {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_name("vow.interested_in_enum")
+    }
+
+    fn compatible(ty: &PgTypeInfo) -> bool {
+        *ty == Self::type_info() || *ty == PgTypeInfo::with_name("interested_in_enum")
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for InterestedIn {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let s = <&str as Decode<'r, Postgres>>::decode(value)?;
+        Self::from_db_str(s)
+    }
+}
+
+impl<'q> Encode<'q, Postgres> for InterestedIn {
+    fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> IsNull {
+        <&str as Encode<'_, Postgres>>::encode_by_ref(&self.to_db_str(), buf)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]

@@ -456,7 +456,7 @@ pub enum Badge {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.interested_in_enum", rename_all = "lowercase")]
+#[sqlx(type_name = "interested_in_enum", rename_all = "lowercase")]
 pub enum InterestedIn {
     Men,
     Women,

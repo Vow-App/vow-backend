@@ -1,6 +1,7 @@
 //! GraphQL SimpleObjects mirroring create-data.sql tables.
 
 pub mod action;
+pub mod daily_quota_info;
 pub mod discovery;
 pub mod match_;
 pub mod media;
@@ -11,6 +12,7 @@ pub mod top_pick;
 pub mod user;
 
 pub use action::*;
+pub use daily_quota_info::*;
 pub use discovery::*;
 pub use match_::*;
 pub use media::*;

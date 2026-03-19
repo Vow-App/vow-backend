@@ -1,0 +1,12 @@
+# Nextest configuration — https://nexte.st/docs/configuration/
+#
+# Discovery integration tests assert exact candidate counts against a shared
+# PostgreSQL database.  They must run one-at-a-time so each test starts from a
+# clean slate (each test DELETEs relevant rows before inserting its own data).
+
+[test-groups.discovery-serial]
+max-threads = 1
+
+[[profile.default.overrides]]
+filter = 'test(discovery_service)'
+test-group = 'discovery-serial'

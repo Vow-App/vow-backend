@@ -873,14 +873,12 @@ fn discovery_lock() -> &'static tokio::sync::Mutex<()> {
 }
 
 async fn cleanup_discovery_tables(pool: &sqlx::PgPool) {
-    sqlx::query("DELETE FROM vow.actions")
-        .execute(pool)
-        .await
-        .expect("cleanup actions");
-    sqlx::query("DELETE FROM vow.discovery_filters")
-        .execute(pool)
-        .await
-        .expect("cleanup discovery_filters");
+    // Only profiles need cleaning: the discovery SQL starts with
+    //   FROM vow.profiles p JOIN vow.users …
+    // so stale profiles are the sole source of phantom candidates.
+    // Actions and discovery_filters are keyed on per-test UUIDs and
+    // cannot collide.  Leaving vow.actions untouched avoids a race
+    // with concurrent non-discovery tests (e.g. quota tests).
     sqlx::query("DELETE FROM vow.profiles")
         .execute(pool)
         .await

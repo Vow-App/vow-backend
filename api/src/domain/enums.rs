@@ -16,7 +16,7 @@ pub enum AccountStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[sqlx(type_name = "vow.gender_enum", rename_all = "lowercase")]
+#[sqlx(type_name = "gender_enum", rename_all = "lowercase")]
 pub enum Gender {
     Male,
     Female,

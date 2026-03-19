@@ -20,6 +20,7 @@ pub enum AccountStatus {
 pub enum Gender {
     Male,
     Female,
+    #[sqlx(rename = "non_binary")]
     NonBinary,
     Other,
 }

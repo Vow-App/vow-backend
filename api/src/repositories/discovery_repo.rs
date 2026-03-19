@@ -53,7 +53,7 @@ pub async fn get_candidates_for_user(
             AND (
                 ($4 = 'men'::vow.interested_in_enum AND p.gender = 'male'::vow.gender_enum)
                 OR ($4 = 'women'::vow.interested_in_enum AND p.gender = 'female'::vow.gender_enum)
-                OR ($4 = 'beyond_binary'::vow.interested_in_enum AND p.gender = 'nonbinary'::vow.gender_enum)
+                OR ($4 = 'beyond_binary'::vow.interested_in_enum AND p.gender = 'non_binary'::vow.gender_enum)
                 OR ($4 = 'everyone'::vow.interested_in_enum)
             )
             AND (
@@ -115,7 +115,7 @@ pub async fn get_candidates_for_user(
             AND (
                 ($4 = 'men'::vow.interested_in_enum AND p.gender = 'male'::vow.gender_enum)
                 OR ($4 = 'women'::vow.interested_in_enum AND p.gender = 'female'::vow.gender_enum)
-                OR ($4 = 'beyond_binary'::vow.interested_in_enum AND p.gender = 'nonbinary'::vow.gender_enum)
+                OR ($4 = 'beyond_binary'::vow.interested_in_enum AND p.gender = 'non_binary'::vow.gender_enum)
                 OR ($4 = 'everyone'::vow.interested_in_enum)
             )
             AND (

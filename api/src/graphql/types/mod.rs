@@ -1,21 +1,21 @@
 //! GraphQL SimpleObjects mirroring create-data.sql tables.
 
 pub mod action;
+pub mod discovery;
 pub mod match_;
 pub mod media;
 pub mod message;
 pub mod profile;
 pub mod subscription;
-pub mod discovery;
 pub mod top_pick;
 pub mod user;
 
 pub use action::*;
+pub use discovery::*;
 pub use match_::*;
 pub use media::*;
 pub use message::*;
 pub use profile::*;
 pub use subscription::*;
-pub use discovery::*;
 pub use top_pick::*;
 pub use user::*;

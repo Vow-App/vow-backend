@@ -245,7 +245,9 @@ impl QueryRoot {
         after: Option<String>,
     ) -> Result<DiscoveryPage> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
-        let user_id = gctx.current_user_id.ok_or_else(|| "unauthorized".to_string())?;
+        let user_id = gctx
+            .current_user_id
+            .ok_or_else(|| "unauthorized".to_string())?;
 
         let lim = limit
             .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)

@@ -565,11 +565,26 @@ async fn schema_sdl_contains_discovery_candidates_page_shape() {
     let schema = schema::build_schema(services);
     let sdl = schema.sdl();
 
-    assert!(sdl.contains("discoveryCandidates"), "SDL missing discoveryCandidates");
-    assert!(sdl.contains("type DiscoveryPage"), "SDL missing DiscoveryPage type");
-    assert!(sdl.contains("items:"), "SDL missing DiscoveryPage.items field");
-    assert!(sdl.contains("hasNextPage"), "SDL missing DiscoveryPage.hasNextPage field");
-    assert!(sdl.contains("endCursor"), "SDL missing DiscoveryPage.endCursor field");
+    assert!(
+        sdl.contains("discoveryCandidates"),
+        "SDL missing discoveryCandidates"
+    );
+    assert!(
+        sdl.contains("type DiscoveryPage"),
+        "SDL missing DiscoveryPage type"
+    );
+    assert!(
+        sdl.contains("items:"),
+        "SDL missing DiscoveryPage.items field"
+    );
+    assert!(
+        sdl.contains("hasNextPage"),
+        "SDL missing DiscoveryPage.hasNextPage field"
+    );
+    assert!(
+        sdl.contains("endCursor"),
+        "SDL missing DiscoveryPage.endCursor field"
+    );
 }
 
 #[tokio::test]
@@ -787,10 +802,7 @@ async fn discovery_service_age_flexible_expands_max_age() {
     // Flexible: max_age + 5 => 20..30 => should include age 29.
     insert_discovery_filters(&pool, current_flex, 20, 25, true, 0, false, "everyone").await;
 
-    let strict_page = svc
-        .get_candidates(current_strict, 10, None)
-        .await
-        .unwrap();
+    let strict_page = svc.get_candidates(current_strict, 10, None).await.unwrap();
     assert!(strict_page.items.is_empty());
 
     let flex_page = svc.get_candidates(current_flex, 10, None).await.unwrap();
@@ -810,59 +822,18 @@ async fn discovery_service_distance_flexible_expands_max_distance() {
     let candidate = Uuid::new_v4();
 
     // Candidate ~11km away (0,0) -> (0,0.1)
-    insert_user(
-        &pool,
-        current_strict,
-        Some("SRID=4326;POINT(0 0)"),
-        0,
-    )
-    .await;
-    insert_user(
-        &pool,
-        current_flex,
-        Some("SRID=4326;POINT(0 0)"),
-        0,
-    )
-    .await;
-    insert_user(
-        &pool,
-        candidate,
-        Some("SRID=4326;POINT(0 0.1)"),
-        10,
-    )
-    .await;
+    insert_user(&pool, current_strict, Some("SRID=4326;POINT(0 0)"), 0).await;
+    insert_user(&pool, current_flex, Some("SRID=4326;POINT(0 0)"), 0).await;
+    insert_user(&pool, candidate, Some("SRID=4326;POINT(0 0.1)"), 10).await;
 
     insert_profile(&pool, candidate, 25, "male").await;
 
     // strict max_distance = 8km
-    insert_discovery_filters(
-        &pool,
-        current_strict,
-        18,
-        100,
-        false,
-        8,
-        false,
-        "everyone",
-    )
-    .await;
+    insert_discovery_filters(&pool, current_strict, 18, 100, false, 8, false, "everyone").await;
     // flex max_distance = 8km * 2 => 16km
-    insert_discovery_filters(
-        &pool,
-        current_flex,
-        18,
-        100,
-        false,
-        8,
-        true,
-        "everyone",
-    )
-    .await;
+    insert_discovery_filters(&pool, current_flex, 18, 100, false, 8, true, "everyone").await;
 
-    let strict_page = svc
-        .get_candidates(current_strict, 10, None)
-        .await
-        .unwrap();
+    let strict_page = svc.get_candidates(current_strict, 10, None).await.unwrap();
     assert!(strict_page.items.is_empty());
 
     let flex_page = svc.get_candidates(current_flex, 10, None).await.unwrap();

@@ -14,22 +14,30 @@ use uuid::Uuid;
 
 use crate::domain::{DiscoveryFilters, InterestedIn, Profile};
 
+pub struct DiscoveryCandidatesParams {
+    pub min_age: i32,
+    pub max_age: i32,
+    pub max_distance_meters: f64,
+    pub limit: i64,
+    pub cursor: Option<Uuid>,
+}
+
 /// Cursor pagination cursor: candidate user_id (UUID).
 /// Ordering: `vow.users.updated_at DESC, vow.users.id DESC`.
 pub async fn get_candidates_for_user(
     pool: &PgPool,
     user_id: Uuid,
     filters: &DiscoveryFilters,
-    min_age: i32,
-    max_age: i32,
-    max_distance_meters: f64,
-    limit: i64,
-    cursor: Option<Uuid>,
+    params: &DiscoveryCandidatesParams,
 ) -> Result<Vec<Profile>, sqlx::Error> {
     // interested_in mapping to candidate profile gender happens in SQL
     // to keep the whole filtering work in one query.
     let interested_in: InterestedIn = filters.interested_in;
-    let max_distance_meters = max_distance_meters.max(0.0);
+    let min_age = params.min_age;
+    let max_age = params.max_age;
+    let max_distance_meters = params.max_distance_meters.max(0.0);
+    let limit = params.limit;
+    let cursor = params.cursor;
 
     let query_no_cursor = r#"
         SELECT p.*

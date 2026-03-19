@@ -78,11 +78,13 @@ impl DiscoveryService {
             &self.pool,
             user_id,
             &filters,
-            min_age_effective,
-            max_age_effective,
-            max_distance_meters,
-            limit + 1,
-            after,
+            &discovery_repo::DiscoveryCandidatesParams {
+                min_age: min_age_effective,
+                max_age: max_age_effective,
+                max_distance_meters,
+                limit: limit + 1,
+                cursor: after,
+            },
         )
         .await
         .map_err(AppError::from)?;
@@ -92,7 +94,7 @@ impl DiscoveryService {
         let end_cursor = page_items
             .last()
             .map(|p| p.user_id.to_string())
-            .unwrap_or_else(|| "".to_string());
+            .unwrap_or_default();
 
         Ok(DiscoveryCandidatesPage {
             items: page_items,

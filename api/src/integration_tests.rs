@@ -805,15 +805,19 @@ async fn insert_profile(pool: &sqlx::PgPool, id: Uuid, age_years: i32, gender: &
     .expect("insert profile");
 }
 
-async fn insert_discovery_filters(
-    pool: &sqlx::PgPool,
-    user_id: Uuid,
+struct DiscoveryFiltersSeed<'a> {
     min_age: i32,
     max_age: i32,
     age_flexible: bool,
     max_distance: i32,
     distance_flexible: bool,
-    interested_in: &str,
+    interested_in: &'a str,
+}
+
+async fn insert_discovery_filters(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    params: &DiscoveryFiltersSeed<'_>,
 ) {
     sqlx::query(
         r#"
@@ -824,12 +828,12 @@ async fn insert_discovery_filters(
         "#,
     )
     .bind(user_id)
-    .bind(min_age)
-    .bind(max_age)
-    .bind(age_flexible)
-    .bind(max_distance)
-    .bind(distance_flexible)
-    .bind(interested_in)
+    .bind(params.min_age)
+    .bind(params.max_age)
+    .bind(params.age_flexible)
+    .bind(params.max_distance)
+    .bind(params.distance_flexible)
+    .bind(params.interested_in)
     .execute(pool)
     .await
     .expect("insert discovery_filters");
@@ -868,7 +872,19 @@ async fn discovery_service_excludes_like_and_pass() {
     insert_user(&pool, current, None, 0).await;
     insert_user(&pool, candidate, None, 10).await;
     insert_profile(&pool, candidate, 25, "male").await;
-    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
 
     insert_action(&pool, current, candidate, "like").await;
 
@@ -889,7 +905,19 @@ async fn discovery_service_excludes_blocked_bidirectional() {
     insert_user(&pool, current, None, 0).await;
     insert_user(&pool, candidate, None, 10).await;
     insert_profile(&pool, candidate, 25, "male").await;
-    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
 
     // Candidate blocked the current user => should be excluded.
     insert_action(&pool, candidate, current, "block").await;
@@ -914,7 +942,19 @@ async fn discovery_service_respects_interested_in() {
     insert_user(&pool, female, None, 9).await;
     insert_profile(&pool, male, 25, "male").await;
     insert_profile(&pool, female, 25, "female").await;
-    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "men").await;
+    insert_discovery_filters(
+        &pool,
+        current,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "men",
+        },
+    )
+    .await;
 
     let page = svc.get_candidates(current, 10, None).await.unwrap();
     assert_eq!(page.items.len(), 1);
@@ -939,9 +979,33 @@ async fn discovery_service_age_flexible_expands_max_age() {
     insert_profile(&pool, candidate, 29, "male").await;
 
     // Strict: 20..25 => should exclude age 29.
-    insert_discovery_filters(&pool, current_strict, 20, 25, false, 0, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current_strict,
+        &DiscoveryFiltersSeed {
+            min_age: 20,
+            max_age: 25,
+            age_flexible: false,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
     // Flexible: max_age + 5 => 20..30 => should include age 29.
-    insert_discovery_filters(&pool, current_flex, 20, 25, true, 0, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current_flex,
+        &DiscoveryFiltersSeed {
+            min_age: 20,
+            max_age: 25,
+            age_flexible: true,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
 
     let strict_page = svc.get_candidates(current_strict, 10, None).await.unwrap();
     assert!(strict_page.items.is_empty());
@@ -970,9 +1034,33 @@ async fn discovery_service_distance_flexible_expands_max_distance() {
     insert_profile(&pool, candidate, 25, "male").await;
 
     // strict max_distance = 8km
-    insert_discovery_filters(&pool, current_strict, 18, 100, false, 8, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current_strict,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 8,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
     // flex max_distance = 8km * 2 => 16km
-    insert_discovery_filters(&pool, current_flex, 18, 100, false, 8, true, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current_flex,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 8,
+            distance_flexible: true,
+            interested_in: "everyone",
+        },
+    )
+    .await;
 
     let strict_page = svc.get_candidates(current_strict, 10, None).await.unwrap();
     assert!(strict_page.items.is_empty());
@@ -993,7 +1081,19 @@ async fn discovery_service_pagination_cursor() {
 
     insert_user(&pool, current, None, 0).await;
     // Disable distance filtering.
-    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+    insert_discovery_filters(
+        &pool,
+        current,
+        &DiscoveryFiltersSeed {
+            min_age: 18,
+            max_age: 100,
+            age_flexible: false,
+            max_distance: 0,
+            distance_flexible: false,
+            interested_in: "everyone",
+        },
+    )
+    .await;
 
     let cand_1 = Uuid::new_v4();
     let cand_2 = Uuid::new_v4();

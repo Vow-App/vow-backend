@@ -1,5 +1,7 @@
 //! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
 
+use std::sync::OnceLock;
+
 use crate::domain::{ActionType, Origin};
 use crate::error::AppError;
 use crate::graphql::context::{GraphQLContext, Services};
@@ -859,11 +861,39 @@ async fn insert_action(pool: &sqlx::PgPool, actor_id: Uuid, target_id: Uuid, act
     .expect("insert action");
 }
 
+// ── Discovery test isolation ────────────────────────────────────────
+// Discovery tests assert exact candidate counts, so they must not see
+// rows inserted by sibling tests.  A shared mutex serialises them and
+// each test truncates the tables it depends on before running.
+
+static DISCOVERY_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+fn discovery_lock() -> &'static tokio::sync::Mutex<()> {
+    DISCOVERY_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+async fn cleanup_discovery_tables(pool: &sqlx::PgPool) {
+    sqlx::query("DELETE FROM vow.actions")
+        .execute(pool)
+        .await
+        .expect("cleanup actions");
+    sqlx::query("DELETE FROM vow.discovery_filters")
+        .execute(pool)
+        .await
+        .expect("cleanup discovery_filters");
+    sqlx::query("DELETE FROM vow.profiles")
+        .execute(pool)
+        .await
+        .expect("cleanup profiles");
+}
+
 #[tokio::test]
 async fn discovery_service_excludes_like_and_pass() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current = Uuid::new_v4();
@@ -897,6 +927,8 @@ async fn discovery_service_excludes_blocked_bidirectional() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current = Uuid::new_v4();
@@ -931,6 +963,8 @@ async fn discovery_service_respects_interested_in() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current = Uuid::new_v4();
@@ -966,6 +1000,8 @@ async fn discovery_service_age_flexible_expands_max_age() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current_strict = Uuid::new_v4();
@@ -1020,6 +1056,8 @@ async fn discovery_service_distance_flexible_expands_max_distance() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current_strict = Uuid::new_v4();
@@ -1075,6 +1113,8 @@ async fn discovery_service_pagination_cursor() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
+    let _guard = discovery_lock().lock().await;
+    cleanup_discovery_tables(&pool).await;
     let svc = DiscoveryService::new(pool.clone());
 
     let current = Uuid::new_v4();

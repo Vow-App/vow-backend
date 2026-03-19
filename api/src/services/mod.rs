@@ -1,6 +1,7 @@
 //! Business logic — use repositories only; no direct SQL in services.
 
 pub mod action_service;
+pub mod discovery_service;
 pub mod match_service;
 pub mod media_service;
 pub mod message_service;
@@ -10,6 +11,7 @@ pub mod support_service;
 pub mod user_service;
 
 pub use action_service::*;
+pub use discovery_service::*;
 pub use match_service::*;
 pub use media_service::*;
 pub use message_service::*;

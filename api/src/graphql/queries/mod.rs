@@ -250,4 +250,41 @@ impl QueryRoot {
             .map_err(|e| e.to_string())?;
         Ok(list.into_iter().map(TopPick::from).collect())
     }
+
+    /// Swipe deck discovery candidates for the current authenticated user.
+    ///
+    /// Pagination contract (front):
+    /// - `items`: list of profiles
+    /// - `hasNextPage`: whether there is a next page
+    /// - `endCursor`: cursor to send back in `after` (candidate `userId`)
+    async fn discovery_candidates(
+        &self,
+        ctx: &Context<'_>,
+        limit: Option<i32>,
+        after: Option<String>,
+    ) -> Result<DiscoveryPage> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let user_id = gctx
+            .current_user_id
+            .ok_or_else(|| "unauthorized".to_string())?;
+
+        let lim = limit
+            .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)
+            .unwrap_or(DEFAULT_PAGE_SIZE);
+
+        let cursor = after.and_then(|s| Uuid::parse_str(&s).ok());
+
+        let page = gctx
+            .services
+            .discovery
+            .get_candidates(user_id, lim, cursor)
+            .await
+            .map_err(|e| e.to_string())?;
+
+        Ok(DiscoveryPage {
+            items: page.items.into_iter().map(Profile::from).collect(),
+            has_next_page: page.has_next_page,
+            end_cursor: page.end_cursor,
+        })
+    }
 }

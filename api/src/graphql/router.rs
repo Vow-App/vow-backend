@@ -15,8 +15,8 @@ use crate::auth::{self, JwtValidator};
 use crate::graphql::context::{GraphQLContext, Services};
 use crate::graphql::schema::ApiSchema;
 use crate::services::{
-    ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
-    SupportService, UserService,
+    ActionService, DiscoveryService, MatchService, MediaService, MessageService, ProfileService,
+    SubscriptionService, SupportService, UserService,
 };
 use crate::state::AppState;
 use sqlx::PgPool;
@@ -174,6 +174,7 @@ pub fn make_services(pool: PgPool) -> Services {
         action: ActionService::new(pool.clone(), match_, subscription.clone()),
         subscription,
         support: SupportService::new(pool.clone()),
+        discovery: DiscoveryService::new(pool.clone()),
     }
 }
 

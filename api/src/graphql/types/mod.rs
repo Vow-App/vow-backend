@@ -6,6 +6,7 @@ pub mod media;
 pub mod message;
 pub mod profile;
 pub mod subscription;
+pub mod discovery;
 pub mod top_pick;
 pub mod user;
 
@@ -15,5 +16,6 @@ pub use media::*;
 pub use message::*;
 pub use profile::*;
 pub use subscription::*;
+pub use discovery::*;
 pub use top_pick::*;
 pub use user::*;

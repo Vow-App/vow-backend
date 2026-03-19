@@ -9,8 +9,8 @@ use crate::graphql::router;
 use crate::graphql::schema;
 use crate::repositories;
 use crate::services::{
-    ActionService, MatchService, MediaService, MessageService, ProfileService, SubscriptionService,
-    SupportService, UserService,
+    ActionService, DiscoveryService, MatchService, MediaService, MessageService, ProfileService,
+    SubscriptionService, SupportService, UserService,
 };
 use crate::test_helpers;
 use async_graphql::dataloader::DataLoader;
@@ -535,6 +535,44 @@ async fn schema_execute_messages_for_match_empty() {
 }
 
 #[tokio::test]
+async fn schema_execute_discovery_candidates_unauthorized_when_no_user() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services: services.clone(),
+    };
+    let req = graphql_request(
+        &services,
+        ctx,
+        r#"{ discoveryCandidates(limit: 5, after: null) { items { userId } hasNextPage endCursor } }"#,
+    );
+    let res = schema.execute(req).await;
+    assert!(!res.errors.is_empty());
+}
+
+#[tokio::test]
+async fn schema_sdl_contains_discovery_candidates_page_shape() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services);
+    let sdl = schema.sdl();
+
+    assert!(sdl.contains("discoveryCandidates"), "SDL missing discoveryCandidates");
+    assert!(sdl.contains("type DiscoveryPage"), "SDL missing DiscoveryPage type");
+    assert!(sdl.contains("items:"), "SDL missing DiscoveryPage.items field");
+    assert!(sdl.contains("hasNextPage"), "SDL missing DiscoveryPage.hasNextPage field");
+    assert!(sdl.contains("endCursor"), "SDL missing DiscoveryPage.endCursor field");
+}
+
+#[tokio::test]
 async fn schema_execute_media_and_message_queries() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
@@ -561,4 +599,309 @@ async fn schema_execute_media_and_message_queries() {
     );
     let res2 = schema.execute(req2).await;
     assert!(res2.errors.is_empty());
+}
+
+async fn insert_user(
+    pool: &sqlx::PgPool,
+    id: Uuid,
+    location_wkt: Option<&str>,
+    updated_at_offset_seconds: i64,
+) {
+    sqlx::query(
+        r#"
+        INSERT INTO vow.users (id, account_status, is_deleted, location, created_at, updated_at)
+        VALUES (
+            $1,
+            'activated'::vow.account_status_enum,
+            false,
+            CASE WHEN $2 IS NULL THEN NULL ELSE ST_GeogFromText($2) END,
+            now(),
+            now() - ($3 * interval '1 second')
+        )
+        "#,
+    )
+    .bind(id)
+    .bind(location_wkt)
+    .bind(updated_at_offset_seconds)
+    .execute(pool)
+    .await
+    .expect("insert user");
+}
+
+async fn insert_profile(pool: &sqlx::PgPool, id: Uuid, age_years: i32, gender: &str) {
+    sqlx::query(
+        r#"
+        INSERT INTO vow.profiles (user_id, full_name, birth_date, gender)
+        VALUES (
+            $1,
+            $2,
+            (current_date - make_interval(years => $3))::date,
+            $4::vow.gender_enum
+        )
+        "#,
+    )
+    .bind(id)
+    .bind(format!("user-{}", id))
+    .bind(age_years)
+    .bind(gender)
+    .execute(pool)
+    .await
+    .expect("insert profile");
+}
+
+async fn insert_discovery_filters(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    min_age: i32,
+    max_age: i32,
+    age_flexible: bool,
+    max_distance: i32,
+    distance_flexible: bool,
+    interested_in: &str,
+) {
+    sqlx::query(
+        r#"
+        INSERT INTO vow.discovery_filters (
+            user_id, min_age, max_age, age_flexible, max_distance, distance_flexible, interested_in, updated_at
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7::vow.interested_in_enum, now())
+        "#,
+    )
+    .bind(user_id)
+    .bind(min_age)
+    .bind(max_age)
+    .bind(age_flexible)
+    .bind(max_distance)
+    .bind(distance_flexible)
+    .bind(interested_in)
+    .execute(pool)
+    .await
+    .expect("insert discovery_filters");
+}
+
+async fn insert_action(pool: &sqlx::PgPool, actor_id: Uuid, target_id: Uuid, action_type: &str) {
+    sqlx::query(
+        r#"
+        INSERT INTO vow.actions (actor_id, target_id, action_type, origin)
+        VALUES (
+            $1,
+            $2,
+            $3::vow.action_type_enum,
+            'swipe_deck'::vow.origin_enum
+        )
+        "#,
+    )
+    .bind(actor_id)
+    .bind(target_id)
+    .bind(action_type)
+    .execute(pool)
+    .await
+    .expect("insert action");
+}
+
+#[tokio::test]
+async fn discovery_service_excludes_like_and_pass() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current = Uuid::new_v4();
+    let candidate = Uuid::new_v4();
+
+    insert_user(&pool, current, None, 0).await;
+    insert_user(&pool, candidate, None, 10).await;
+    insert_profile(&pool, candidate, 25, "male").await;
+    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+
+    insert_action(&pool, current, candidate, "like").await;
+
+    let page = svc.get_candidates(current, 10, None).await.unwrap();
+    assert!(page.items.is_empty());
+}
+
+#[tokio::test]
+async fn discovery_service_excludes_blocked_bidirectional() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current = Uuid::new_v4();
+    let candidate = Uuid::new_v4();
+
+    insert_user(&pool, current, None, 0).await;
+    insert_user(&pool, candidate, None, 10).await;
+    insert_profile(&pool, candidate, 25, "male").await;
+    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+
+    // Candidate blocked the current user => should be excluded.
+    insert_action(&pool, candidate, current, "block").await;
+
+    let page = svc.get_candidates(current, 10, None).await.unwrap();
+    assert!(page.items.is_empty());
+}
+
+#[tokio::test]
+async fn discovery_service_respects_interested_in() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current = Uuid::new_v4();
+    let male = Uuid::new_v4();
+    let female = Uuid::new_v4();
+
+    insert_user(&pool, current, None, 0).await;
+    insert_user(&pool, male, None, 10).await;
+    insert_user(&pool, female, None, 9).await;
+    insert_profile(&pool, male, 25, "male").await;
+    insert_profile(&pool, female, 25, "female").await;
+    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "men").await;
+
+    let page = svc.get_candidates(current, 10, None).await.unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].user_id, male);
+}
+
+#[tokio::test]
+async fn discovery_service_age_flexible_expands_max_age() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current_strict = Uuid::new_v4();
+    let current_flex = Uuid::new_v4();
+    let candidate = Uuid::new_v4();
+
+    // Candidate is age 29.
+    insert_user(&pool, current_strict, None, 0).await;
+    insert_user(&pool, current_flex, None, 0).await;
+    insert_user(&pool, candidate, None, 10).await;
+    insert_profile(&pool, candidate, 29, "male").await;
+
+    // Strict: 20..25 => should exclude age 29.
+    insert_discovery_filters(&pool, current_strict, 20, 25, false, 0, false, "everyone").await;
+    // Flexible: max_age + 5 => 20..30 => should include age 29.
+    insert_discovery_filters(&pool, current_flex, 20, 25, true, 0, false, "everyone").await;
+
+    let strict_page = svc
+        .get_candidates(current_strict, 10, None)
+        .await
+        .unwrap();
+    assert!(strict_page.items.is_empty());
+
+    let flex_page = svc.get_candidates(current_flex, 10, None).await.unwrap();
+    assert_eq!(flex_page.items.len(), 1);
+    assert_eq!(flex_page.items[0].user_id, candidate);
+}
+
+#[tokio::test]
+async fn discovery_service_distance_flexible_expands_max_distance() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current_strict = Uuid::new_v4();
+    let current_flex = Uuid::new_v4();
+    let candidate = Uuid::new_v4();
+
+    // Candidate ~11km away (0,0) -> (0,0.1)
+    insert_user(
+        &pool,
+        current_strict,
+        Some("SRID=4326;POINT(0 0)"),
+        0,
+    )
+    .await;
+    insert_user(
+        &pool,
+        current_flex,
+        Some("SRID=4326;POINT(0 0)"),
+        0,
+    )
+    .await;
+    insert_user(
+        &pool,
+        candidate,
+        Some("SRID=4326;POINT(0 0.1)"),
+        10,
+    )
+    .await;
+
+    insert_profile(&pool, candidate, 25, "male").await;
+
+    // strict max_distance = 8km
+    insert_discovery_filters(
+        &pool,
+        current_strict,
+        18,
+        100,
+        false,
+        8,
+        false,
+        "everyone",
+    )
+    .await;
+    // flex max_distance = 8km * 2 => 16km
+    insert_discovery_filters(
+        &pool,
+        current_flex,
+        18,
+        100,
+        false,
+        8,
+        true,
+        "everyone",
+    )
+    .await;
+
+    let strict_page = svc
+        .get_candidates(current_strict, 10, None)
+        .await
+        .unwrap();
+    assert!(strict_page.items.is_empty());
+
+    let flex_page = svc.get_candidates(current_flex, 10, None).await.unwrap();
+    assert_eq!(flex_page.items.len(), 1);
+    assert_eq!(flex_page.items[0].user_id, candidate);
+}
+
+#[tokio::test]
+async fn discovery_service_pagination_cursor() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let svc = DiscoveryService::new(pool.clone());
+
+    let current = Uuid::new_v4();
+
+    insert_user(&pool, current, None, 0).await;
+    // Disable distance filtering.
+    insert_discovery_filters(&pool, current, 18, 100, false, 0, false, "everyone").await;
+
+    let cand_1 = Uuid::new_v4();
+    let cand_2 = Uuid::new_v4();
+    let cand_3 = Uuid::new_v4();
+
+    insert_user(&pool, cand_1, None, 0).await; // newest
+    insert_user(&pool, cand_2, None, 50).await;
+    insert_user(&pool, cand_3, None, 100).await; // oldest
+
+    insert_profile(&pool, cand_1, 25, "male").await;
+    insert_profile(&pool, cand_2, 25, "male").await;
+    insert_profile(&pool, cand_3, 25, "male").await;
+
+    let page1 = svc.get_candidates(current, 2, None).await.unwrap();
+    assert_eq!(page1.items.len(), 2);
+    assert!(page1.has_next_page);
+    assert_eq!(page1.end_cursor, page1.items[1].user_id.to_string());
+
+    let after = Some(page1.items[1].user_id);
+    let page2 = svc.get_candidates(current, 2, after).await.unwrap();
+    assert_eq!(page2.items.len(), 1);
+    assert!(!page2.has_next_page);
 }

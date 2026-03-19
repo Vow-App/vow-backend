@@ -73,21 +73,24 @@ pub async fn get_candidates_for_user(
                 FROM vow.actions a
                 WHERE a.actor_id = $1
                   AND a.target_id = p.user_id
-                  AND a.action_type IN ('like','pass')
+                  AND a.action_type IN (
+                      'like'::vow.action_type_enum,
+                      'pass'::vow.action_type_enum
+                  )
             )
             AND NOT EXISTS (
                 SELECT 1
                 FROM vow.actions b
                 WHERE b.actor_id = $1
                   AND b.target_id = p.user_id
-                  AND b.action_type = 'block'
+                  AND b.action_type = 'block'::vow.action_type_enum
             )
             AND NOT EXISTS (
                 SELECT 1
                 FROM vow.actions c
                 WHERE c.actor_id = p.user_id
                   AND c.target_id = $1
-                  AND c.action_type = 'block'
+                  AND c.action_type = 'block'::vow.action_type_enum
             )
         ORDER BY cand_u.updated_at DESC, cand_u.id DESC
         LIMIT $6
@@ -135,21 +138,24 @@ pub async fn get_candidates_for_user(
                 FROM vow.actions a
                 WHERE a.actor_id = $1
                   AND a.target_id = p.user_id
-                  AND a.action_type IN ('like','pass')
+                  AND a.action_type IN (
+                      'like'::vow.action_type_enum,
+                      'pass'::vow.action_type_enum
+                  )
             )
             AND NOT EXISTS (
                 SELECT 1
                 FROM vow.actions b
                 WHERE b.actor_id = $1
                   AND b.target_id = p.user_id
-                  AND b.action_type = 'block'
+                  AND b.action_type = 'block'::vow.action_type_enum
             )
             AND NOT EXISTS (
                 SELECT 1
                 FROM vow.actions c
                 WHERE c.actor_id = p.user_id
                   AND c.target_id = $1
-                  AND c.action_type = 'block'
+                  AND c.action_type = 'block'::vow.action_type_enum
             )
             AND (
                 cand_u.updated_at < cursor_user.updated_at

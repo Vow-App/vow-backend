@@ -1,11 +1,12 @@
 //! GraphQL Message and MessageReaction types — vow.messages, vow.message_reactions.
 
 use async_graphql::*;
+use async_graphql::dataloader::DataLoader;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::{Message as DomainMessage, MessageReaction as DomainMessageReaction};
-use crate::graphql::context::GraphQLContext;
+use crate::graphql::dataloaders::ReactionsLoader;
 
 #[derive(SimpleObject)]
 #[graphql(complex)]
@@ -29,13 +30,16 @@ pub struct Message {
 impl Message {
     /// Reactions on this message.
     async fn reactions(&self, ctx: &Context<'_>) -> Result<Vec<MessageReaction>> {
-        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
-        let list = gctx
-            .services
-            .message
-            .get_reactions_for_message(self.id)
+        let loader = ctx
+            .data::<DataLoader<ReactionsLoader>>()
+            .map_err(|e| e.message)?;
+
+        let list = loader
+            .load_one(self.id)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            .unwrap_or_default();
+
         Ok(list.into_iter().map(MessageReaction::from).collect())
     }
 }

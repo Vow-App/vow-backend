@@ -31,6 +31,15 @@ impl DiscoveryService {
         limit: i64,
         after: Option<Uuid>,
     ) -> Result<DiscoveryCandidatesPage, AppError> {
+        if let Some(cursor) = after {
+            let exists = discovery_repo::cursor_user_exists(&self.pool, cursor)
+                .await
+                .map_err(AppError::from)?;
+            if !exists {
+                return Err(AppError::Validation("invalid cursor".to_string()));
+            }
+        }
+
         let Some(filters) = profile_repo::get_discovery_filters(&self.pool, user_id)
             .await
             .map_err(AppError::from)?

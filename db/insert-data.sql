@@ -578,10 +578,13 @@ limit
 
 -- 8) daily_quotas
 insert into
-  vow.daily_quotas (user_id, swipe_count, last_reset)
+  vow.daily_quotas (user_id, swipe_count, origin, last_reset)
 select
   id,
   (floor(random() * 100)::int),
+  (
+    array['swipe_deck'::vow.origin_enum, 'explore'::vow.origin_enum, 'top_picks'::vow.origin_enum]
+  )[floor(random() * 3 + 1)::int],
   now() - (floor(random() * 30) || ' days')::interval
 from
   (

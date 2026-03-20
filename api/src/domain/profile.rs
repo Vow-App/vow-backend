@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::domain::{
     AppSettingsLanguage, AppSettingsThemeMode, AutoplayVideo, CommunicationPref, DistanceUnit,
     Drinking, EducationLevel, FamilyPlan, Gender, InterestedIn, LoveLanguage, MeasurementUnit,
-    PersonalityType, RelationshipIntent, RelationshipType, SexualOrientation, Smoking, Sport,
+    Origin, PersonalityType, RelationshipIntent, RelationshipType, SexualOrientation, Smoking, Sport,
     VideoGame, ZodiacSign,
 };
 
@@ -103,6 +103,7 @@ pub struct Authentication {
 pub struct DailyQuota {
     pub user_id: Uuid,
     pub swipe_count: i32,
+    pub origin: Origin,
     pub last_reset: Option<chrono::DateTime<chrono::Utc>>,
 }
 

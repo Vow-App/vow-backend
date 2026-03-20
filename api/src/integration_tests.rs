@@ -646,7 +646,7 @@ async fn schema_execute_matches_for_user_empty() {
     let req = graphql_request(
         &services,
         ctx,
-        r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#,
+        r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
     );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
@@ -671,7 +671,7 @@ async fn schema_execute_messages_for_match_empty() {
     let req = graphql_request(
         &services,
         ctx,
-        r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", first: 10) { edges { node { id } } pageInfo { hasNextPage } } }"#,
+        r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
     );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());

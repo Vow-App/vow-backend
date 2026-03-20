@@ -9,9 +9,6 @@ use async_graphql::dataloader::DataLoader;
 use async_graphql::*;
 use uuid::Uuid;
 
-use crate::graphql::connection::{
-    MatchConnection, MatchEdge, MessageConnection, MessageEdge, PageInfo,
-};
 use crate::graphql::context::GraphQLContext;
 use crate::graphql::dataloaders::{
     MatchLoader, MediaLoader, MessageLoader, ProfileLoader, SubscriptionLoader, UserLoader,
@@ -91,85 +88,87 @@ impl QueryRoot {
         Ok(m.map(Message::from))
     }
 
-    /// List matches for a user (cursor-based). first: default 20, max 50.
+    /// List matches for a user with custom page object.
     async fn matches_for_user(
         &self,
         ctx: &Context<'_>,
         user_id: Uuid,
-        first: Option<i32>,
+        limit: Option<i32>,
         after: Option<String>,
-    ) -> Result<MatchConnection> {
+    ) -> Result<MatchPage> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
-        let limit = first
+        let lim = limit
             .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)
             .unwrap_or(DEFAULT_PAGE_SIZE);
-        let cursor = after.and_then(|s| Uuid::parse_str(&s).ok());
+        let cursor = match after {
+            None => None,
+            Some(s) => Some(
+                Uuid::parse_str(&s)
+                    .map_err(|_| async_graphql::Error::new("invalid cursor"))?,
+            ),
+        };
         let items = gctx
             .services
             .match_
-            .get_matches_for_user(user_id, limit + 1, cursor)
+            .get_matches_for_user(user_id, lim + 1, cursor)
             .await
             .map_err(|e| e.to_string())?;
-        let has_next = items.len() as i64 > limit;
-        let page_items: Vec<_> = items.into_iter().take(limit as usize).collect();
-        let edges: Vec<MatchEdge> = page_items
+        let has_next = items.len() as i64 > lim;
+        let page_items: Vec<Match> = items
             .into_iter()
-            .map(|m| {
-                let node = Match::from(m.clone());
-                MatchEdge {
-                    cursor: m.id.to_string(),
-                    node,
-                }
-            })
+            .take(lim as usize)
+            .map(Match::from)
             .collect();
-        let end_cursor = edges.last().map(|e| e.cursor.clone());
-        Ok(MatchConnection {
-            edges,
-            page_info: PageInfo {
-                has_next_page: has_next,
-                end_cursor,
-            },
+        let end_cursor = page_items
+            .last()
+            .map(|m| m.id.to_string())
+            .unwrap_or_default();
+        Ok(MatchPage {
+            items: page_items,
+            has_next_page: has_next,
+            end_cursor,
         })
     }
 
-    /// List messages for a match (cursor-based). first: default 20, max 50.
+    /// List messages for a match with custom page object.
     async fn messages_for_match(
         &self,
         ctx: &Context<'_>,
         match_id: Uuid,
-        first: Option<i32>,
+        limit: Option<i32>,
         after: Option<String>,
-    ) -> Result<MessageConnection> {
+    ) -> Result<MessagePage> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
-        let limit = first
+        let lim = limit
             .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)
             .unwrap_or(DEFAULT_PAGE_SIZE);
-        let cursor = after.and_then(|s| Uuid::parse_str(&s).ok());
+        let cursor = match after {
+            None => None,
+            Some(s) => Some(
+                Uuid::parse_str(&s)
+                    .map_err(|_| async_graphql::Error::new("invalid cursor"))?,
+            ),
+        };
         let items = gctx
             .services
             .message
-            .get_messages_for_match(match_id, limit + 1, cursor)
+            .get_messages_for_match(match_id, lim + 1, cursor)
             .await
             .map_err(|e| e.to_string())?;
-        let has_next = items.len() as i64 > limit;
-        let page_items: Vec<_> = items.into_iter().take(limit as usize).collect();
-        let edges: Vec<MessageEdge> = page_items
+        let has_next = items.len() as i64 > lim;
+        let page_items: Vec<Message> = items
             .into_iter()
-            .map(|m| {
-                let node = Message::from(m.clone());
-                MessageEdge {
-                    cursor: m.id.to_string(),
-                    node,
-                }
-            })
+            .take(lim as usize)
+            .map(Message::from)
             .collect();
-        let end_cursor = edges.last().map(|e| e.cursor.clone());
-        Ok(MessageConnection {
-            edges,
-            page_info: PageInfo {
-                has_next_page: has_next,
-                end_cursor,
-            },
+        let end_cursor = page_items
+            .last()
+            .map(|m| m.id.to_string())
+            .unwrap_or_default();
+        Ok(MessagePage {
+            items: page_items,
+            has_next_page: has_next,
+            end_cursor,
         })
     }
 
@@ -231,13 +230,13 @@ impl QueryRoot {
         Ok(sub.map(Subscription::from))
     }
 
-    /// Top picks (suggested users) for a user. limit: default 20, max 50.
+    /// Top picks page for a user using items/hasNextPage/endCursor.
     async fn top_picks_for_user(
         &self,
         ctx: &Context<'_>,
         user_id: Uuid,
         limit: Option<i32>,
-    ) -> Result<Vec<TopPick>> {
+    ) -> Result<TopPickPage> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         let lim = limit
             .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)
@@ -245,10 +244,20 @@ impl QueryRoot {
         let list = gctx
             .services
             .support
-            .get_top_picks_for_user(user_id, lim)
+            .get_top_picks_for_user(user_id, lim + 1)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(list.into_iter().map(TopPick::from).collect())
+        let has_next = list.len() as i64 > lim;
+        let items: Vec<TopPick> = list.into_iter().take(lim as usize).map(TopPick::from).collect();
+        let end_cursor = items
+            .last()
+            .map(|tp| tp.suggested_user_id.to_string())
+            .unwrap_or_default();
+        Ok(TopPickPage {
+            items,
+            has_next_page: has_next,
+            end_cursor,
+        })
     }
 
     /// Swipe deck discovery candidates for the current authenticated user.
@@ -272,7 +281,13 @@ impl QueryRoot {
             .map(|n| n.clamp(1, MAX_PAGE_SIZE as i32) as i64)
             .unwrap_or(DEFAULT_PAGE_SIZE);
 
-        let cursor = after.and_then(|s| Uuid::parse_str(&s).ok());
+        let cursor = match after {
+            None => None,
+            Some(s) => Some(
+                Uuid::parse_str(&s)
+                    .map_err(|_| async_graphql::Error::new("invalid cursor"))?,
+            ),
+        };
 
         let page = gctx
             .services

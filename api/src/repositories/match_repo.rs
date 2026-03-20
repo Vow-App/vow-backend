@@ -6,7 +6,9 @@ use uuid::Uuid;
 use crate::domain::Match;
 
 pub async fn get_match_by_id(pool: &PgPool, id: Uuid) -> Result<Option<Match>, sqlx::Error> {
-    sqlx::query_as::<_, Match>("SELECT * FROM vow.matches WHERE id = $1 AND is_deleted = false")
+    sqlx::query_as::<_, Match>(
+        "SELECT id, user_one_id, user_two_id, match_score, is_deleted, created_at, updated_at FROM vow.matches WHERE id = $1 AND is_deleted = false",
+    )
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -17,7 +19,7 @@ pub async fn get_matches_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Match
         return Ok(Vec::new());
     }
     let rows = sqlx::query_as::<_, Match>(
-        "SELECT * FROM vow.matches WHERE id = ANY($1) AND is_deleted = false",
+        "SELECT id, user_one_id, user_two_id, match_score, is_deleted, created_at, updated_at FROM vow.matches WHERE id = ANY($1) AND is_deleted = false",
     )
     .bind(ids)
     .fetch_all(pool)
@@ -36,9 +38,9 @@ pub async fn get_matches_for_user(
         None => {
             sqlx::query_as::<_, Match>(
                 r#"
-                SELECT * FROM vow.matches
+                SELECT id, user_one_id, user_two_id, match_score, is_deleted, created_at, updated_at FROM vow.matches
                 WHERE (user_one_id = $1 OR user_two_id = $1) AND is_deleted = false
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, id DESC
                 LIMIT $2
                 "#,
             )
@@ -50,11 +52,26 @@ pub async fn get_matches_for_user(
         Some(c) => {
             sqlx::query_as::<_, Match>(
                 r#"
-                SELECT * FROM vow.matches
+                SELECT id, user_one_id, user_two_id, match_score, is_deleted, created_at, updated_at FROM vow.matches
                 WHERE (user_one_id = $1 OR user_two_id = $1) AND is_deleted = false
-                  AND created_at <= (SELECT created_at FROM vow.matches WHERE id = $2)
-                  AND id != $2
-                ORDER BY created_at DESC
+                  AND (
+                    created_at < (
+                      SELECT created_at FROM vow.matches
+                      WHERE id = $2
+                        AND is_deleted = false
+                        AND (user_one_id = $1 OR user_two_id = $1)
+                    )
+                    OR (
+                      created_at = (
+                        SELECT created_at FROM vow.matches
+                        WHERE id = $2
+                          AND is_deleted = false
+                          AND (user_one_id = $1 OR user_two_id = $1)
+                      )
+                      AND id < $2
+                    )
+                  )
+                ORDER BY created_at DESC, id DESC
                 LIMIT $3
                 "#,
             )
@@ -66,6 +83,30 @@ pub async fn get_matches_for_user(
         }
     };
     Ok(rows)
+}
+
+pub async fn cursor_match_exists_for_user(
+    pool: &PgPool,
+    user_id: Uuid,
+    cursor: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let row: (bool,) = sqlx::query_as(
+        r#"
+        SELECT EXISTS(
+          SELECT 1
+          FROM vow.matches
+          WHERE id = $2
+            AND is_deleted = false
+            AND (user_one_id = $1 OR user_two_id = $1)
+        )
+        "#,
+    )
+    .bind(user_id)
+    .bind(cursor)
+    .fetch_one(pool)
+    .await?;
+
+    Ok(row.0)
 }
 
 /// Find an active (non-deleted) match between two users. Uses canonical order (min, max of UUIDs).
@@ -81,7 +122,7 @@ pub async fn find_active_match_between(
     };
     sqlx::query_as::<_, Match>(
         r#"
-        SELECT * FROM vow.matches
+        SELECT id, user_one_id, user_two_id, match_score, is_deleted, created_at, updated_at FROM vow.matches
         WHERE user_one_id = $1 AND user_two_id = $2 AND is_deleted = false
         "#,
     )

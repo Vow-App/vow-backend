@@ -431,6 +431,7 @@ create table vow.blocked_contacts (
 create table vow.daily_quotas (
   user_id uuid not null,
   swipe_count integer not null default 0,
+  origin origin_enum not null default 'swipe_deck',
   last_reset timestamp with time zone default now(),
   constraint daily_quotas_pkey primary key (user_id),
   constraint daily_quotas_user_id_fkey foreign key(user_id) references vow.users (id) on delete cascade

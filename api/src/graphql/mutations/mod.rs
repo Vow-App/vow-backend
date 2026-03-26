@@ -3,7 +3,6 @@
 use async_graphql::*;
 use uuid::Uuid;
 
-use crate::domain::{ActionType, Origin};
 use crate::graphql::context::GraphQLContext;
 use crate::graphql::inputs::*;
 use crate::graphql::types::*;
@@ -33,10 +32,7 @@ impl MutationRoot {
         if gctx.current_user_id != Some(input.sender_id) {
             return Err("unauthorized".into());
         }
-        let content_type = input
-            .content_type
-            .as_ref()
-            .and_then(|s| crate::graphql::inputs::parse_content_type(s));
+        let content_type = input.content_type.map(Into::into);
         let msg = gctx
             .services
             .message
@@ -93,8 +89,7 @@ impl MutationRoot {
         if gctx.current_user_id != Some(input.user_id) {
             return Err("unauthorized".into());
         }
-        let media_type = crate::graphql::inputs::parse_media_type(&input.media_type)
-            .ok_or_else(|| Error::from("invalid media_type"))?;
+        let media_type = input.media_type.into();
         let media = gctx
             .services
             .media
@@ -129,30 +124,15 @@ impl MutationRoot {
         ctx: &Context<'_>,
         actor_id: Uuid,
         target_id: Uuid,
-        action_type: String,
-        origin: String,
+        action_type: ActionTypeGql,
+        origin: ActionOriginGql,
     ) -> Result<Action> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         if gctx.current_user_id != Some(actor_id) {
             return Err("unauthorized".into());
         }
-        let at = match action_type.to_lowercase().as_str() {
-            "like" => ActionType::Like,
-            "pass" => ActionType::Pass,
-            "super_like" => ActionType::SuperLike,
-            "super_message" => ActionType::SuperMessage,
-            "revert" => ActionType::Revert,
-            "delete" => ActionType::Delete,
-            "report" => ActionType::Report,
-            "block" => ActionType::Block,
-            _ => return Err("invalid action_type".into()),
-        };
-        let og = match origin.to_lowercase().as_str() {
-            "swipe_deck" => Origin::SwipeDeck,
-            "explore" => Origin::Explore,
-            "top_picks" => Origin::TopPicks,
-            _ => return Err("invalid origin".into()),
-        };
+        let at = action_type.into();
+        let og = origin.into();
         let action = gctx
             .services
             .action
@@ -439,7 +419,7 @@ mod tests {
 
         let resp = schema.execute(Request::new(mutation).data(ctx)).await;
         assert!(!resp.errors.is_empty());
-        assert!(resp.errors[0].message.contains("invalid media_type"));
+        assert!(resp.errors[0].message.contains("mediaType"));
     }
 
     #[tokio::test]
@@ -469,7 +449,7 @@ mod tests {
             .execute(Request::new(mutation_invalid_action).data(ctx.clone()))
             .await;
         assert!(!resp.errors.is_empty());
-        assert!(resp.errors[0].message.contains("invalid action_type"));
+        assert!(resp.errors[0].message.contains("actionType"));
 
         // Invalid origin
         let mutation_invalid_origin = format!(
@@ -492,6 +472,6 @@ mod tests {
             .execute(Request::new(mutation_invalid_origin).data(test_context(Some(current_user))))
             .await;
         assert!(!resp.errors.is_empty());
-        assert!(resp.errors[0].message.contains("invalid origin"));
+        assert!(resp.errors[0].message.contains("origin"));
     }
 }

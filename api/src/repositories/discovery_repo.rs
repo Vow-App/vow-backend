@@ -192,10 +192,7 @@ pub async fn get_candidates_for_user(
     }
 }
 
-pub async fn cursor_user_exists(
-    pool: &PgPool,
-    cursor: Uuid,
-) -> Result<bool, sqlx::Error> {
+pub async fn cursor_user_exists(pool: &PgPool, cursor: Uuid) -> Result<bool, sqlx::Error> {
     let row: (bool,) = sqlx::query_as(
         r#"
         SELECT EXISTS(

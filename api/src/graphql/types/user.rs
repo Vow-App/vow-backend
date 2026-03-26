@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::domain::AccountStatus;
 use crate::domain::User as DomainUser;
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct User {
     pub id: Uuid,
     pub email: Option<String>,

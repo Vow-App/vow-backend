@@ -117,6 +117,29 @@ pub async fn get_reactions_for_message_ids(
     .await
 }
 
+pub async fn get_last_messages_for_match_ids(
+    pool: &PgPool,
+    match_ids: &[Uuid],
+) -> Result<Vec<Message>, sqlx::Error> {
+    if match_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_as::<_, Message>(
+        r#"
+        SELECT DISTINCT ON (match_id)
+          id, match_id, sender_id, parent_message_id, metadata, content_type, body,
+          is_edited, edit_history, sent_at, delivered_at, read_at, edited_at
+        FROM vow.messages
+        WHERE match_id = ANY($1)
+        ORDER BY match_id, sent_at DESC NULLS LAST, id DESC
+        "#,
+    )
+    .bind(match_ids)
+    .fetch_all(pool)
+    .await
+}
+
 pub async fn create_message(
     pool: &PgPool,
     match_id: Uuid,

@@ -1,12 +1,13 @@
 //! GraphQL Message and MessageReaction types — vow.messages, vow.message_reactions.
 
-use async_graphql::*;
 use async_graphql::dataloader::DataLoader;
+use async_graphql::*;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::{Message as DomainMessage, MessageReaction as DomainMessageReaction};
 use crate::graphql::dataloaders::ReactionsLoader;
+use crate::graphql::types::ContentTypeGql;
 
 #[derive(SimpleObject)]
 #[graphql(complex)]
@@ -16,7 +17,7 @@ pub struct Message {
     pub sender_id: Uuid,
     pub parent_message_id: Option<Uuid>,
     pub metadata: Option<String>,
-    pub content_type: Option<String>,
+    pub content_type: Option<ContentTypeGql>,
     pub body: Option<String>,
     pub is_edited: bool,
     pub edit_history: Option<String>,
@@ -44,7 +45,7 @@ impl Message {
     }
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct MessageReaction {
     pub message_id: Uuid,
     pub user_id: Uuid,
@@ -60,7 +61,7 @@ impl From<DomainMessage> for Message {
             sender_id: m.sender_id,
             parent_message_id: m.parent_message_id,
             metadata: m.metadata.and_then(|v| serde_json::to_string(&v).ok()),
-            content_type: m.content_type.map(|c| format!("{:?}", c).to_lowercase()),
+            content_type: m.content_type.map(Into::into),
             body: m.body,
             is_edited: m.is_edited,
             edit_history: m.edit_history.and_then(|v| serde_json::to_string(&v).ok()),
@@ -109,7 +110,7 @@ mod tests {
         };
         let gql: Message = m.into();
         assert_eq!(gql.id, id);
-        assert_eq!(gql.content_type.as_deref(), Some("text"));
+        assert_eq!(gql.content_type, Some(ContentTypeGql::Text));
     }
 
     #[test]

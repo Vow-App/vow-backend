@@ -8,8 +8,8 @@ use uuid::Uuid;
 use crate::domain::{
     AppSettingsLanguage, AppSettingsThemeMode, AutoplayVideo, CommunicationPref, DistanceUnit,
     Drinking, EducationLevel, FamilyPlan, Gender, InterestedIn, LoveLanguage, MeasurementUnit,
-    Origin, PersonalityType, RelationshipIntent, RelationshipType, SexualOrientation, Smoking, Sport,
-    VideoGame, ZodiacSign,
+    Origin, PersonalityType, RelationshipIntent, RelationshipType, SexualOrientation, Smoking,
+    Sport, VideoGame, ZodiacSign,
 };
 
 /// vow.profiles (create-data.sql L558-578)

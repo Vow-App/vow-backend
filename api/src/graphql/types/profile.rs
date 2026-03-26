@@ -5,14 +5,15 @@ use chrono::NaiveDate;
 use uuid::Uuid;
 
 use crate::domain::Profile as DomainProfile;
+use crate::graphql::types::{EducationLevelGql, GenderGql};
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct Profile {
     pub user_id: Uuid,
     pub full_name: String,
     pub bio: Option<String>,
     pub birth_date: NaiveDate,
-    pub gender: String, // GraphQL string for gender_enum
+    pub gender: GenderGql,
     pub city: Option<String>,
     pub country: Option<String>,
     pub pronoun: Option<Vec<String>>,
@@ -22,7 +23,7 @@ pub struct Profile {
     pub job_title: Option<String>,
     pub company: Option<String>,
     pub school: Option<String>,
-    pub education_level: Option<String>,
+    pub education_level: Option<EducationLevelGql>,
     pub spoken_languages: Option<Vec<String>>,
     /// JSON as string
     pub interests: Option<String>,
@@ -35,7 +36,7 @@ impl From<DomainProfile> for Profile {
             full_name: p.full_name,
             bio: p.bio,
             birth_date: p.birth_date,
-            gender: format!("{:?}", p.gender).to_lowercase().replace('_', " "),
+            gender: p.gender.into(),
             city: p.city,
             country: p.country,
             pronoun: p.pronoun,
@@ -44,7 +45,7 @@ impl From<DomainProfile> for Profile {
             job_title: p.job_title,
             company: p.company,
             school: p.school,
-            education_level: p.education_level.map(|e| format!("{:?}", e).to_lowercase()),
+            education_level: p.education_level.map(Into::into),
             spoken_languages: p.spoken_languages,
             interests: p.interests.and_then(|v| serde_json::to_string(&v).ok()),
         }
@@ -81,7 +82,7 @@ mod tests {
         let gql: Profile = p.into();
         assert_eq!(gql.user_id, user_id);
         assert_eq!(gql.full_name, "Bob");
-        assert_eq!(gql.gender, "male");
-        assert_eq!(gql.education_level.as_deref(), Some("master"));
+        assert_eq!(gql.gender, GenderGql::Male);
+        assert_eq!(gql.education_level, Some(EducationLevelGql::Master));
     }
 }

@@ -38,10 +38,9 @@ impl MessageService {
         cursor: Option<Uuid>,
     ) -> Result<Vec<Message>, AppError> {
         if let Some(c) = cursor {
-            let exists =
-                message_repo::cursor_message_exists_for_match(&self.pool, match_id, c)
-                    .await
-                    .map_err(AppError::from)?;
+            let exists = message_repo::cursor_message_exists_for_match(&self.pool, match_id, c)
+                .await
+                .map_err(AppError::from)?;
             if !exists {
                 return Err(AppError::Validation("invalid cursor".to_string()));
             }
@@ -126,6 +125,16 @@ impl MessageService {
         }
 
         Ok(grouped)
+    }
+
+    pub async fn get_last_messages_for_matches(
+        &self,
+        match_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, Message>, AppError> {
+        let rows = message_repo::get_last_messages_for_match_ids(&self.pool, match_ids)
+            .await
+            .map_err(AppError::from)?;
+        Ok(rows.into_iter().map(|m| (m.match_id, m)).collect())
     }
 
     pub async fn add_reaction(

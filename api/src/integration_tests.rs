@@ -631,7 +631,7 @@ async fn schema_execute_me_returns_none_when_unauthenticated() {
 }
 
 #[tokio::test]
-async fn schema_execute_matches_for_user_empty() {
+async fn schema_execute_get_match_pagination_empty() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
@@ -646,17 +646,17 @@ async fn schema_execute_matches_for_user_empty() {
     let req = graphql_request(
         &services,
         ctx,
-        r#"{ matchesForUser(userId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
+        r#"{ getMatchPagination(userId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
     );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
     if let async_graphql::Value::Object(ref obj) = res.data {
-        assert!(obj.contains_key("matchesForUser"));
+        assert!(obj.contains_key("getMatchPagination"));
     }
 }
 
 #[tokio::test]
-async fn schema_execute_messages_for_match_empty() {
+async fn schema_execute_get_message_pagination_empty() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
@@ -671,14 +671,14 @@ async fn schema_execute_messages_for_match_empty() {
     let req = graphql_request(
         &services,
         ctx,
-        r#"{ messagesForMatch(matchId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
+        r#"{ getMessagePagination(matchId: "00000000-0000-0000-0000-000000000000", limit: 10) { items { id } hasNextPage endCursor } }"#,
     );
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
 }
 
 #[tokio::test]
-async fn schema_execute_discovery_candidates_unauthorized_when_no_user() {
+async fn schema_execute_get_discovery_pagination_unauthorized_when_no_user() {
     let Some(pool) = test_helpers::test_pool().await else {
         return;
     };
@@ -693,7 +693,7 @@ async fn schema_execute_discovery_candidates_unauthorized_when_no_user() {
     let req = graphql_request(
         &services,
         ctx,
-        r#"{ discoveryCandidates(limit: 5, after: null) { items { userId } hasNextPage endCursor } }"#,
+        r#"{ getDiscoveryPagination(limit: 5, after: null) { items { user { id } } hasNextPage endCursor } }"#,
     );
     let res = schema.execute(req).await;
     assert!(!res.errors.is_empty());
@@ -701,32 +701,56 @@ async fn schema_execute_discovery_candidates_unauthorized_when_no_user() {
 
 #[tokio::test]
 async fn schema_sdl_contains_discovery_candidates_page_shape() {
-    let Some(pool) = test_helpers::test_pool().await else {
-        return;
-    };
+    // Build schema without requiring a live DB connection.
+    let pool = sqlx::PgPool::connect_lazy("postgres://localhost/test").expect("lazy pool");
     let services = router::make_services(pool);
     let schema = schema::build_schema(services);
     let sdl = schema.sdl();
 
     assert!(
-        sdl.contains("discoveryCandidates"),
-        "SDL missing discoveryCandidates"
+        sdl.contains("getDiscoveryPagination"),
+        "SDL missing getDiscoveryPagination"
     );
     assert!(
-        sdl.contains("type DiscoveryPage"),
-        "SDL missing DiscoveryPage type"
+        sdl.contains("type DiscoveryPagination"),
+        "SDL missing DiscoveryPagination type"
     );
     assert!(
-        sdl.contains("items:"),
-        "SDL missing DiscoveryPage.items field"
+        sdl.contains("type MatchPagination"),
+        "SDL missing MatchPagination type"
     );
     assert!(
-        sdl.contains("hasNextPage"),
-        "SDL missing DiscoveryPage.hasNextPage field"
+        sdl.contains("type MessagePagination"),
+        "SDL missing MessagePagination type"
+    );
+    assert!(sdl.contains("getProfile"), "SDL missing getProfile query");
+    assert!(sdl.contains("getTopPicks"), "SDL missing getTopPicks query");
+    assert!(sdl.contains("getQuotas"), "SDL missing getQuotas query");
+
+    // Legacy fields/types should not be publicly exposed anymore.
+    assert!(
+        !sdl.contains("discoveryCandidates"),
+        "SDL still exposes legacy discoveryCandidates"
     );
     assert!(
-        sdl.contains("endCursor"),
-        "SDL missing DiscoveryPage.endCursor field"
+        !sdl.contains("matchesForUser"),
+        "SDL still exposes legacy matchesForUser"
+    );
+    assert!(
+        !sdl.contains("messagesForMatch"),
+        "SDL still exposes legacy messagesForMatch"
+    );
+    assert!(
+        !sdl.contains("topPicksForUser"),
+        "SDL still exposes legacy topPicksForUser"
+    );
+    assert!(
+        !sdl.contains("myDailyQuota"),
+        "SDL still exposes legacy myDailyQuota"
+    );
+    assert!(
+        !sdl.contains("type DiscoveryPage"),
+        "SDL still exposes legacy DiscoveryPage type"
     );
 }
 

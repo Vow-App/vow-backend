@@ -17,9 +17,7 @@ pub struct ReactionsLoader {
 
 impl ReactionsLoader {
     pub fn new(message_service: MessageService) -> Self {
-        Self {
-            message_service,
-        }
+        Self { message_service }
     }
 }
 
@@ -27,10 +25,7 @@ impl Loader<Uuid> for ReactionsLoader {
     type Value = Vec<MessageReaction>;
     type Error = Arc<AppError>;
 
-    async fn load(
-        &self,
-        keys: &[Uuid],
-    ) -> Result<HashMap<Uuid, Self::Value>, Self::Error> {
+    async fn load(&self, keys: &[Uuid]) -> Result<HashMap<Uuid, Self::Value>, Self::Error> {
         if keys.is_empty() {
             return Ok(HashMap::new());
         }
@@ -44,4 +39,3 @@ impl Loader<Uuid> for ReactionsLoader {
         Ok(grouped)
     }
 }
-

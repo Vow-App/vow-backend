@@ -21,6 +21,43 @@ pub struct QueryRoot;
 
 #[Object]
 impl QueryRoot {
+    /// Authenticated viewer, or null when there is no valid session.
+    async fn me(&self, ctx: &Context<'_>) -> Result<Option<User>> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let Some(uid) = gctx.current_user_id else {
+            return Ok(None);
+        };
+        let loader = ctx
+            .data::<DataLoader<UserLoader>>()
+            .map_err(|e| e.message)?;
+        let u = loader.load_one(uid).await.map_err(|e| e.to_string())?;
+        Ok(u.map(User::from))
+    }
+
+    async fn media(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Media>> {
+        let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
+        let m = gctx
+            .services
+            .media
+            .get_media(id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(m.map(Media::from))
+    }
+
+    async fn message(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Message>> {
+        message_query::message_by_id(ctx, id).await
+    }
+
+    async fn profile(&self, ctx: &Context<'_>, user_id: Uuid) -> Result<Option<Profile>> {
+        profile_query::profile_by_user_id(ctx, user_id).await
+    }
+
+    #[graphql(name = "match")]
+    async fn match_(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Match>> {
+        match_query::match_by_id(ctx, id).await
+    }
+
     async fn get_discovery_pagination(
         &self,
         ctx: &Context<'_>,

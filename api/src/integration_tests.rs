@@ -223,11 +223,14 @@ async fn match_service_get_missing_empty_and_list() {
         .await
         .unwrap();
     assert!(list.is_empty());
-    let list2 = svc
+    let err = svc
         .get_matches_for_user(Uuid::nil(), 5, Some(Uuid::nil()))
         .await
-        .unwrap();
-    assert!(list2.is_empty());
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        AppError::Validation(ref m) if m == "invalid cursor"
+    ));
 }
 
 #[tokio::test]
@@ -260,11 +263,14 @@ async fn message_repo_and_service() {
     assert!(svc.get_message(Uuid::nil()).await.unwrap().is_none());
     assert!(svc.get_messages(&[]).await.unwrap().is_empty());
     assert!(svc.get_messages(&[Uuid::nil()]).await.unwrap().is_empty());
-    let msgs = svc
+    let err = svc
         .get_messages_for_match(Uuid::nil(), 5, Some(Uuid::nil()))
         .await
-        .unwrap();
-    assert!(msgs.is_empty());
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        AppError::Validation(ref m) if m == "invalid cursor"
+    ));
 }
 
 #[tokio::test]

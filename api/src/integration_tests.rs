@@ -147,6 +147,47 @@ async fn schema_execute_user_query_none() {
     }
 }
 
+/// One request touching every Query root field we rely on in tests / clients, so removing
+/// a field from `QueryRoot` fails CI with a clear GraphQL validation error instead of only
+/// breaking an individual test later.
+#[tokio::test]
+async fn schema_execute_all_query_root_fields_resolve() {
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+    let services = router::make_services(pool);
+    let schema = schema::build_schema(services.clone());
+    let ctx = GraphQLContext {
+        request_id: Uuid::new_v4().to_string(),
+        trace_id: Uuid::new_v4().to_string(),
+        current_user_id: None,
+        services: services.clone(),
+    };
+    let nil = "00000000-0000-0000-0000-000000000000";
+    let query = format!(
+        r#"{{
+          user(id: "{nil}") {{ id }}
+          me {{ id }}
+          profile(userId: "{nil}") {{ userId }}
+          match(id: "{nil}") {{ id }}
+          media(id: "{nil}") {{ id }}
+          message(id: "{nil}") {{ id }}
+          getMatchPagination(userId: "{nil}", limit: 5) {{ hasNextPage endCursor items {{ id }} }}
+          getMessagePagination(matchId: "{nil}", limit: 5) {{ hasNextPage endCursor items {{ id }} }}
+          getProfile(userId: "{nil}") {{ user {{ id }} }}
+          getTopPicks(userId: "{nil}") {{ user {{ id }} }}
+          getQuotas(userId: "{nil}") {{ discoveryQuotas {{ likesLimit likesUsedToday }} }}
+        }}"#
+    );
+    let req = graphql_request(&services, ctx, &query);
+    let res = schema.execute(req).await;
+    assert!(
+        res.errors.is_empty(),
+        "Query root smoke query failed: {:?}",
+        res.errors
+    );
+}
+
 #[tokio::test]
 async fn profile_repo_get_missing_and_empty() {
     let Some(pool) = test_helpers::test_pool().await else {

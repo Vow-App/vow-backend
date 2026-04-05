@@ -34,6 +34,10 @@ impl QueryRoot {
         Ok(u.map(User::from))
     }
 
+    async fn user(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<User>> {
+        user_query::user_by_id(ctx, id).await
+    }
+
     async fn media(&self, ctx: &Context<'_>, id: Uuid) -> Result<Option<Media>> {
         let gctx = ctx.data::<GraphQLContext>().map_err(|e| e.message)?;
         let m = gctx

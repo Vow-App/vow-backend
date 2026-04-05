@@ -113,7 +113,7 @@ pub async fn get_matches_for_user(
     Path(user_id): Path<Uuid>,
     Query(q): Query<MatchesQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let limit = q.limit.clamp(1, 100);
+    let limit = q.limit.clamp(1, 50);
     let matches = state
         .services
         .match_
@@ -167,7 +167,7 @@ pub async fn get_messages_for_match(
     Path(match_id): Path<Uuid>,
     Query(q): Query<MessagesQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    let limit = q.limit.clamp(1, 100);
+    let limit = q.limit.clamp(1, 50);
     let messages = state
         .services
         .message

@@ -1,5 +1,7 @@
 //! Message service — get_message, list messages for match.
 
+use std::collections::HashMap;
+
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -35,6 +37,15 @@ impl MessageService {
         limit: i64,
         cursor: Option<Uuid>,
     ) -> Result<Vec<Message>, AppError> {
+        if let Some(c) = cursor {
+            let exists = message_repo::cursor_message_exists_for_match(&self.pool, match_id, c)
+                .await
+                .map_err(AppError::from)?;
+            if !exists {
+                return Err(AppError::Validation("invalid cursor".to_string()));
+            }
+        }
+
         message_repo::get_messages_for_match(&self.pool, match_id, limit, cursor)
             .await
             .map_err(Into::into)
@@ -95,6 +106,35 @@ impl MessageService {
         message_repo::get_reactions_for_message(&self.pool, message_id)
             .await
             .map_err(Into::into)
+    }
+
+    pub async fn get_reactions_for_messages(
+        &self,
+        message_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, Vec<crate::domain::MessageReaction>>, AppError> {
+        // Preserve the DataLoader contract: every key gets a value (possibly empty).
+        let reactions = message_repo::get_reactions_for_message_ids(&self.pool, message_ids)
+            .await
+            .map_err(AppError::from)?;
+
+        let mut grouped: HashMap<Uuid, Vec<crate::domain::MessageReaction>> =
+            message_ids.iter().map(|&id| (id, Vec::new())).collect();
+
+        for r in reactions {
+            grouped.entry(r.message_id).or_default().push(r);
+        }
+
+        Ok(grouped)
+    }
+
+    pub async fn get_last_messages_for_matches(
+        &self,
+        match_ids: &[Uuid],
+    ) -> Result<HashMap<Uuid, Message>, AppError> {
+        let rows = message_repo::get_last_messages_for_match_ids(&self.pool, match_ids)
+            .await
+            .map_err(AppError::from)?;
+        Ok(rows.into_iter().map(|m| (m.match_id, m)).collect())
     }
 
     pub async fn add_reaction(

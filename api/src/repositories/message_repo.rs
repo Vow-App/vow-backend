@@ -6,7 +6,9 @@ use uuid::Uuid;
 use crate::domain::{Message, MessageReaction};
 
 pub async fn get_message_by_id(pool: &PgPool, id: Uuid) -> Result<Option<Message>, sqlx::Error> {
-    sqlx::query_as::<_, Message>("SELECT * FROM vow.messages WHERE id = $1")
+    sqlx::query_as::<_, Message>(
+        "SELECT id, match_id, sender_id, parent_message_id, metadata, content_type, body, is_edited, edit_history, sent_at, delivered_at, read_at, edited_at FROM vow.messages WHERE id = $1",
+    )
         .bind(id)
         .fetch_optional(pool)
         .await
@@ -16,7 +18,9 @@ pub async fn get_messages_by_ids(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Mess
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let rows = sqlx::query_as::<_, Message>("SELECT * FROM vow.messages WHERE id = ANY($1)")
+    let rows = sqlx::query_as::<_, Message>(
+        "SELECT id, match_id, sender_id, parent_message_id, metadata, content_type, body, is_edited, edit_history, sent_at, delivered_at, read_at, edited_at FROM vow.messages WHERE id = ANY($1)",
+    )
         .bind(ids)
         .fetch_all(pool)
         .await?;
@@ -34,7 +38,7 @@ pub async fn get_messages_for_match(
     let rows = match cursor {
         None => {
             sqlx::query_as::<_, Message>(
-                "SELECT * FROM vow.messages WHERE match_id = $1 ORDER BY sent_at DESC NULLS LAST LIMIT $2",
+                "SELECT id, match_id, sender_id, parent_message_id, metadata, content_type, body, is_edited, edit_history, sent_at, delivered_at, read_at, edited_at FROM vow.messages WHERE match_id = $1 ORDER BY sent_at DESC NULLS LAST LIMIT $2",
             )
             .bind(match_id)
             .bind(limit)
@@ -44,9 +48,9 @@ pub async fn get_messages_for_match(
         Some(c) => {
             sqlx::query_as::<_, Message>(
                 r#"
-                SELECT * FROM vow.messages
+                SELECT id, match_id, sender_id, parent_message_id, metadata, content_type, body, is_edited, edit_history, sent_at, delivered_at, read_at, edited_at FROM vow.messages
                 WHERE match_id = $1 AND (sent_at, id) < (
-                  (SELECT sent_at FROM vow.messages WHERE id = $2),
+                  (SELECT sent_at FROM vow.messages WHERE id = $2 AND match_id = $1),
                   $2
                 )
                 ORDER BY sent_at DESC NULLS LAST LIMIT $3
@@ -62,14 +66,76 @@ pub async fn get_messages_for_match(
     Ok(rows)
 }
 
+pub async fn cursor_message_exists_for_match(
+    pool: &PgPool,
+    match_id: Uuid,
+    cursor: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let row: (bool,) = sqlx::query_as(
+        r#"
+        SELECT EXISTS(
+          SELECT 1
+          FROM vow.messages
+          WHERE id = $2
+            AND match_id = $1
+        )
+        "#,
+    )
+    .bind(match_id)
+    .bind(cursor)
+    .fetch_one(pool)
+    .await?;
+
+    Ok(row.0)
+}
+
 pub async fn get_reactions_for_message(
     pool: &PgPool,
     message_id: Uuid,
 ) -> Result<Vec<MessageReaction>, sqlx::Error> {
     sqlx::query_as::<_, MessageReaction>(
-        "SELECT * FROM vow.message_reactions WHERE message_id = $1",
+        "SELECT message_id, user_id, emoji, created_at FROM vow.message_reactions WHERE message_id = $1",
     )
     .bind(message_id)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn get_reactions_for_message_ids(
+    pool: &PgPool,
+    message_ids: &[Uuid],
+) -> Result<Vec<MessageReaction>, sqlx::Error> {
+    if message_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_as::<_, MessageReaction>(
+        "SELECT message_id, user_id, emoji, created_at FROM vow.message_reactions WHERE message_id = ANY($1)",
+    )
+    .bind(message_ids)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn get_last_messages_for_match_ids(
+    pool: &PgPool,
+    match_ids: &[Uuid],
+) -> Result<Vec<Message>, sqlx::Error> {
+    if match_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_as::<_, Message>(
+        r#"
+        SELECT DISTINCT ON (match_id)
+          id, match_id, sender_id, parent_message_id, metadata, content_type, body,
+          is_edited, edit_history, sent_at, delivered_at, read_at, edited_at
+        FROM vow.messages
+        WHERE match_id = ANY($1)
+        ORDER BY match_id, sent_at DESC NULLS LAST, id DESC
+        "#,
+    )
+    .bind(match_ids)
     .fetch_all(pool)
     .await
 }

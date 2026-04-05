@@ -191,3 +191,22 @@ pub async fn get_candidates_for_user(
             .await
     }
 }
+
+pub async fn cursor_user_exists(pool: &PgPool, cursor: Uuid) -> Result<bool, sqlx::Error> {
+    let row: (bool,) = sqlx::query_as(
+        r#"
+        SELECT EXISTS(
+          SELECT 1
+          FROM vow.users u
+          WHERE u.id = $1
+            AND u.is_deleted = false
+            AND u.account_status = 'activated'::vow.account_status_enum
+        )
+        "#,
+    )
+    .bind(cursor)
+    .fetch_one(pool)
+    .await?;
+
+    Ok(row.0)
+}

@@ -23,20 +23,27 @@ pub async fn pg_pool(database_url: &str, max_connections: u32) -> anyhow::Result
     let opts = opts.statement_cache_capacity(0);
     let pool = PgPoolOptions::new()
         .max_connections(max_connections)
-        .acquire_timeout(std::time::Duration::from_secs(10))
+        .acquire_timeout(std::time::Duration::from_secs(25))
         .connect_with(opts)
         .await
         .map_err(|e| {
-            // Avoid displaying the full sqlx error (non-UTF-8 message can panic in sqlx 0.7).
-            // Only use the error code (e.g. 28P01 = auth failed) if available.
-            let hint = e
+            let db_code = e
                 .as_database_error()
                 .and_then(|d| d.code())
-                .map(|c| format!(" (Postgres code: {})", c))
-                .unwrap_or_default();
+                .map(|c| c.to_string());
+            let kind_hint = match &e {
+                sqlx::Error::Io(ioe) => format!(" (I/O: {})", ioe),
+                sqlx::Error::Tls(tlse) => format!(" (TLS: {})", tlse),
+                sqlx::Error::PoolTimedOut => " (pool timeout)".to_string(),
+                sqlx::Error::Database(_) => db_code
+                    .as_ref()
+                    .map(|c| format!(" (Postgres code: {})", c))
+                    .unwrap_or_else(|| " (database error without code)".to_string()),
+                _ => String::new(),
+            };
             anyhow::anyhow!(
-                "Database connection failed{}. Check DATABASE_URL, password, and that the DB is reachable.",
-                hint
+                "Database connection failed{}. Check DATABASE_URL, password, TLS mode, and DB reachability.",
+                kind_hint
             )
         })?;
     Ok(pool)

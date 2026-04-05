@@ -5,14 +5,15 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::Media as DomainMedia;
+use crate::graphql::types::MediaTypeGql;
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct Media {
     pub id: Uuid,
     pub user_id: Uuid,
     pub url: String,
     #[graphql(name = "type")]
-    pub type_: String,
+    pub type_: MediaTypeGql,
     pub is_validated: bool,
     pub blur_rate: f64,
     pub position: i32,
@@ -27,7 +28,7 @@ impl From<DomainMedia> for Media {
             id: m.id,
             user_id: m.user_id,
             url: m.url,
-            type_: format!("{:?}", m.type_).to_lowercase(),
+            type_: m.type_.into(),
             is_validated: m.is_validated,
             blur_rate: blur_rate_f64,
             position: m.position,
@@ -60,7 +61,7 @@ mod tests {
         };
         let gql: Media = m.into();
         assert_eq!(gql.id, id);
-        assert_eq!(gql.type_, "picture");
+        assert_eq!(gql.type_, MediaTypeGql::Picture);
         assert!(gql.is_validated);
     }
 }

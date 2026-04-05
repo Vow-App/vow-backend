@@ -70,3 +70,27 @@ pub async fn get_top_picks_for_user(
     .fetch_all(pool)
     .await
 }
+
+pub async fn get_top_pick_candidate_ids_for_user(
+    pool: &PgPool,
+    user_id: Uuid,
+    candidate_ids: &[Uuid],
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    if candidate_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let rows: Vec<(Uuid,)> = sqlx::query_as(
+        r#"
+        SELECT suggested_user_id
+        FROM vow.top_picks
+        WHERE user_id = $1
+          AND suggested_user_id = ANY($2)
+        "#,
+    )
+    .bind(user_id)
+    .bind(candidate_ids)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
+}

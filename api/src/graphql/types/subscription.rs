@@ -5,14 +5,15 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::domain::Subscription as DomainSubscription;
+use crate::graphql::types::{BillingCycleGql, SubscriptionStatusGql, SubscriptionTierGql};
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct Subscription {
     pub id: Uuid,
     pub user_id: Uuid,
-    pub tier: String,
-    pub status: String,
-    pub billing_cycle: String,
+    pub tier: SubscriptionTierGql,
+    pub status: SubscriptionStatusGql,
+    pub billing_cycle: BillingCycleGql,
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
 }
@@ -22,9 +23,9 @@ impl From<DomainSubscription> for Subscription {
         Subscription {
             id: s.id,
             user_id: s.user_id,
-            tier: format!("{:?}", s.tier).to_lowercase(),
-            status: format!("{:?}", s.status).to_lowercase(),
-            billing_cycle: format!("{:?}", s.billing_cycle).to_lowercase(),
+            tier: s.tier.into(),
+            status: s.status.into(),
+            billing_cycle: s.billing_cycle.into(),
             expires_at: s.expires_at,
             created_at: s.created_at,
         }
@@ -52,8 +53,8 @@ mod tests {
         };
         let gql: Subscription = s.into();
         assert_eq!(gql.id, id);
-        assert_eq!(gql.tier, "gold");
-        assert_eq!(gql.status, "activated");
-        assert_eq!(gql.billing_cycle, "monthly");
+        assert_eq!(gql.tier, SubscriptionTierGql::Gold);
+        assert_eq!(gql.status, SubscriptionStatusGql::Activated);
+        assert_eq!(gql.billing_cycle, BillingCycleGql::Monthly);
     }
 }

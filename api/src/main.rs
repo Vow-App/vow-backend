@@ -10,8 +10,9 @@ use tracing::info;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Charge le .env à la racine du repo (priorité aux variables déjà définies dans le shell)
-    dotenvy::dotenv().ok();
+    // Charge le .env à la racine du repo et écrase les variables shell
+    // pour éviter les faux positifs quand un ancien DATABASE_URL reste exporté.
+    dotenvy::dotenv_override().ok();
     tracing_subscriber::fmt::init();
     let database_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "postgresql://postgres:postgres@localhost:5432/vow".to_string());

@@ -35,6 +35,15 @@ impl MatchService {
         limit: i64,
         cursor: Option<Uuid>,
     ) -> Result<Vec<Match>, AppError> {
+        if let Some(c) = cursor {
+            let exists = match_repo::cursor_match_exists_for_user(&self.pool, user_id, c)
+                .await
+                .map_err(AppError::from)?;
+            if !exists {
+                return Err(AppError::Validation("invalid cursor".to_string()));
+            }
+        }
+
         match_repo::get_matches_for_user(&self.pool, user_id, limit, cursor)
             .await
             .map_err(Into::into)

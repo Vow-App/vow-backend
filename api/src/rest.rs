@@ -298,12 +298,7 @@ mod tests {
         let pool = test_helpers::test_pool().await?;
         let services = router::make_services(pool.clone());
         let schema = schema::build_schema(services.clone());
-        Some(AppState {
-            pool,
-            schema,
-            services,
-            jwt: None,
-        })
+        Some(router::build_app_state(schema, services, pool, None))
     }
 
     #[tokio::test]

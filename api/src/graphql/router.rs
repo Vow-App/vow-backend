@@ -1,5 +1,7 @@
 //! Axum router: GraphQL, REST, health, CORS. Frontend calls /graphql; REST for Postman (get user by id, etc.).
 
+use std::sync::Arc;
+
 use axum::extract::State;
 use axum::http::header::HeaderValue;
 use axum::http::HeaderMap;
@@ -7,6 +9,7 @@ use axum::http::Method;
 use axum::routing::get;
 use axum::Router;
 
+use crate::realtime::{ws_upgrade, WsHub};
 use crate::rest;
 use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
 use tower_http::cors::{Any, CorsLayer};
@@ -21,19 +24,24 @@ use crate::services::{
 use crate::state::AppState;
 use sqlx::PgPool;
 
-/// Build the app with CORS, health, and GraphQL. Use this from main.
-pub fn build_app(
+/// Build shared [`AppState`] (including a fresh in-memory [`WsHub`]).
+pub fn build_app_state(
     schema: ApiSchema,
     services: Services,
     pool: PgPool,
     jwt: Option<JwtValidator>,
-) -> Router {
-    let state = AppState {
-        pool: pool.clone(),
-        schema: schema.clone(),
-        services: services.clone(),
+) -> AppState {
+    AppState {
+        pool,
+        schema,
+        services,
         jwt,
-    };
+        ws_hub: Arc::new(WsHub::new()),
+    }
+}
+
+/// Axum router for the given state (GraphQL, REST, health, WebSocket).
+pub fn build_router(state: AppState) -> Router {
     let cors = cors_layer();
     let rest_routes = Router::new()
         .route("/users/{id}", get(rest::get_user_by_id))
@@ -55,6 +63,7 @@ pub fn build_app(
     Router::new()
         .route("/", get(api_info))
         .route("/health", get(health_check))
+        .route("/ws", get(ws_upgrade))
         .route("/graphql/schema.graphql", get(schema_sdl_handler))
         .route(
             "/graphql",
@@ -63,6 +72,17 @@ pub fn build_app(
         .merge(rest_routes)
         .with_state(state)
         .layer(cors)
+}
+
+/// Build the app with CORS, health, GraphQL, and WebSocket. Use this from main.
+pub fn build_app(
+    schema: ApiSchema,
+    services: Services,
+    pool: PgPool,
+    jwt: Option<JwtValidator>,
+) -> Router {
+    let state = build_app_state(schema, services, pool, jwt);
+    build_router(state)
 }
 
 fn cors_layer() -> CorsLayer {
@@ -100,6 +120,7 @@ async fn api_info() -> impl axum::response::IntoResponse {
         "name": "VOW GraphQL API",
         "graphql": "/graphql",
         "health": "/health",
+        "websocket": "/ws",
     }))
 }
 
@@ -148,12 +169,13 @@ async fn graphql_handler(
     let current_user_id = auth::current_user_from_header(auth_header, state.jwt.as_ref());
     let request_id = uuid::Uuid::new_v4().to_string();
     let trace_id = request_id.clone();
-    let ctx = GraphQLContext {
-        request_id: request_id.clone(),
+    let ctx = GraphQLContext::new(
+        request_id.clone(),
         trace_id,
         current_user_id,
-        services: state.services.clone(),
-    };
+        state.services.clone(),
+        state.ws_hub.clone(),
+    );
     state
         .schema
         .execute(req.into_inner().data(ctx))
@@ -221,12 +243,7 @@ mod tests {
         };
         let services = make_services(pool.clone());
         let schema = schema::build_schema(services.clone());
-        let state = AppState {
-            pool,
-            schema,
-            services,
-            jwt: None,
-        };
+        let state = build_app_state(schema, services, pool, None);
         let app = Router::new()
             .route("/health", get(health_check))
             .with_state(state);

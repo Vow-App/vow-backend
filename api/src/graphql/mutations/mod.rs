@@ -46,6 +46,14 @@ impl MutationRoot {
             )
             .await
             .map_err(|e| e.to_string())?;
+        let match_id = msg.match_id;
+        if let Ok(payload) = serde_json::to_string(&serde_json::json!({
+            "type": "new_message",
+            "match_id": match_id,
+            "message": &msg,
+        })) {
+            gctx.ws_hub.broadcast_text(match_id, payload).await;
+        }
         Ok(Message::from(msg))
     }
 
@@ -327,12 +335,13 @@ mod tests {
     fn test_context(current_user_id: Option<Uuid>) -> GraphQLContext {
         let pool = PgPool::connect_lazy("postgres://localhost/test").unwrap();
         let services = make_services(pool);
-        GraphQLContext {
-            request_id: "req".to_string(),
-            trace_id: "trace".to_string(),
+        GraphQLContext::new(
+            "req".to_string(),
+            "trace".to_string(),
             current_user_id,
             services,
-        }
+            std::sync::Arc::new(crate::realtime::WsHub::new()),
+        )
     }
 
     #[tokio::test]

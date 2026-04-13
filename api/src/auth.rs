@@ -95,6 +95,19 @@ impl JwtValidator {
         }
         None
     }
+
+    /// Build a validator from explicit RS256 decoding keys (e.g. tests or custom key loading).
+    pub fn from_decoding_keys(
+        keys: Vec<DecodingKey>,
+        issuer: impl Into<String>,
+        audience: impl Into<String>,
+    ) -> Self {
+        Self {
+            keys,
+            issuer: issuer.into(),
+            audience: audience.into(),
+        }
+    }
 }
 
 pub fn current_user_from_header(

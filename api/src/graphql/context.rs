@@ -1,7 +1,10 @@
 //! GraphQL context — request_id, trace_id, current_user_id, services.
 
+use std::sync::Arc;
+
 use uuid::Uuid;
 
+use crate::realtime::WsHub;
 use crate::services::{
     ActionService, DiscoveryService, MatchService, MediaService, MessageService, ProfileService,
     SubscriptionService, SupportService, UserService,
@@ -28,4 +31,23 @@ pub struct GraphQLContext {
     pub trace_id: String,
     pub current_user_id: Option<Uuid>,
     pub services: Services,
+    pub ws_hub: Arc<WsHub>,
+}
+
+impl GraphQLContext {
+    pub fn new(
+        request_id: String,
+        trace_id: String,
+        current_user_id: Option<Uuid>,
+        services: Services,
+        ws_hub: Arc<WsHub>,
+    ) -> Self {
+        Self {
+            request_id,
+            trace_id,
+            current_user_id,
+            services,
+            ws_hub,
+        }
+    }
 }

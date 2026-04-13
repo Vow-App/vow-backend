@@ -14,7 +14,7 @@ Un backend moderne et scalable pour une application de rencontre, construit avec
 - **Filtres premium** pour les utilisateurs abonnés
 
 ### 💬 Messagerie temps réel
-- **Chat instantané** avec WebSocket
+- **Chat instantané** avec WebSocket (`GET /ws`) — détails et format des messages : [docs/websocket-chat.md](docs/websocket-chat.md)
 - **Messages texte, images et emojis**
 - **Indicateurs de saisie** et statut en ligne
 - **Modération automatique** du contenu

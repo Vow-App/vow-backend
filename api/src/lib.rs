@@ -5,6 +5,7 @@ pub mod domain;
 pub mod error;
 pub mod graphql;
 pub mod quota;
+pub mod realtime;
 pub mod repositories;
 pub mod rest;
 pub mod services;

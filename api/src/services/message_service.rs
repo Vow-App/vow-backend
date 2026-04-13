@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::domain::Message;
 use crate::error::AppError;
-use crate::repositories::message_repo;
+use crate::repositories::{match_repo, message_repo};
 
 #[derive(Clone)]
 pub struct MessageService {
@@ -60,6 +60,13 @@ impl MessageService {
         body: Option<String>,
         metadata: Option<serde_json::Value>,
     ) -> Result<Message, AppError> {
+        let m = match_repo::get_match_by_id(&self.pool, match_id)
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("match".to_string()))?;
+        if m.user_one_id != sender_id && m.user_two_id != sender_id {
+            return Err(AppError::Unauthorized);
+        }
         message_repo::create_message(
             &self.pool,
             match_id,

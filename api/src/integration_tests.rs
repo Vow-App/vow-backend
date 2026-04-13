@@ -1,6 +1,6 @@
 //! Integration tests: run when DATABASE_URL is set (e.g. in CI). Cover repos, services, schema execution.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use crate::domain::{ActionType, Origin};
 use crate::error::AppError;
@@ -11,6 +11,7 @@ use crate::graphql::dataloaders::{
 use crate::graphql::router;
 use crate::graphql::schema;
 use crate::quota::FREE_DAILY_LIKES_LIMIT;
+use crate::realtime::WsHub;
 use crate::repositories;
 use crate::services::{
     ActionService, DiscoveryService, MatchService, MediaService, MessageService, ProfileService,
@@ -20,6 +21,16 @@ use crate::test_helpers;
 use async_graphql::dataloader::DataLoader;
 use async_graphql::Request;
 use uuid::Uuid;
+
+fn graphql_ctx(services: &Services, current_user_id: Option<Uuid>) -> GraphQLContext {
+    GraphQLContext::new(
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+        current_user_id,
+        services.clone(),
+        Arc::new(WsHub::new()),
+    )
+}
 
 /// Build a GraphQL request with the same context as production (ctx + all DataLoaders).
 fn graphql_request(services: &Services, ctx: GraphQLContext, query: &str) -> Request {
@@ -104,12 +115,7 @@ async fn schema_execute_introspection() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(&services, ctx, "{ __typename }");
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
@@ -127,12 +133,7 @@ async fn schema_execute_user_query_none() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx,
@@ -157,12 +158,7 @@ async fn schema_execute_all_query_root_fields_resolve() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let nil = "00000000-0000-0000-0000-000000000000";
     let query = format!(
         r#"{{
@@ -634,12 +630,7 @@ async fn schema_execute_profile_match_queries() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx.clone(),
@@ -663,12 +654,7 @@ async fn schema_execute_me_returns_none_when_unauthenticated() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(&services, ctx, "{ me { id } }");
     let res = schema.execute(req).await;
     assert!(res.errors.is_empty());
@@ -684,12 +670,7 @@ async fn schema_execute_get_match_pagination_empty() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx,
@@ -709,12 +690,7 @@ async fn schema_execute_get_message_pagination_empty() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx,
@@ -731,12 +707,7 @@ async fn schema_execute_get_discovery_pagination_unauthorized_when_no_user() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx,
@@ -808,12 +779,7 @@ async fn schema_execute_media_and_message_queries() {
     };
     let services = router::make_services(pool);
     let schema = schema::build_schema(services.clone());
-    let ctx = GraphQLContext {
-        request_id: Uuid::new_v4().to_string(),
-        trace_id: Uuid::new_v4().to_string(),
-        current_user_id: None,
-        services: services.clone(),
-    };
+    let ctx = graphql_ctx(&services, None);
     let req = graphql_request(
         &services,
         ctx.clone(),
@@ -1225,4 +1191,153 @@ async fn discovery_service_pagination_cursor() {
     let page2 = svc.get_candidates(current, 2, after).await.unwrap();
     assert_eq!(page2.items.len(), 1);
     assert!(!page2.has_next_page);
+}
+
+/// WebSocket client subscribed as user B receives `new_message` when user A sends via GraphQL.
+#[tokio::test]
+async fn websocket_receives_new_message_after_graphql_send() {
+    use crate::auth::JwtValidator;
+    use futures_util::{SinkExt, StreamExt};
+    use jsonwebtoken::{encode, Algorithm, DecodingKey, EncodingKey, Header};
+    use rsa::pkcs1::EncodeRsaPublicKey;
+    use rsa::pkcs8::EncodePrivateKey;
+    use rsa::rand_core::OsRng;
+    use rsa::RsaPrivateKey;
+    use tokio::net::TcpListener;
+    use tokio_tungstenite::connect_async;
+    use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
+
+    let Some(pool) = test_helpers::test_pool().await else {
+        return;
+    };
+
+    let user_a = Uuid::new_v4();
+    let user_b = Uuid::new_v4();
+    sqlx::query(
+        r#"
+        INSERT INTO vow.users (id, email, account_status, created_at, updated_at)
+        VALUES ($1, $2, 'activated'::vow.account_status_enum, now(), now()),
+               ($3, $4, 'activated'::vow.account_status_enum, now(), now())
+        "#,
+    )
+    .bind(user_a)
+    .bind(format!("ws-a-{}@test.vow", user_a))
+    .bind(user_b)
+    .bind(format!("ws-b-{}@test.vow", user_b))
+    .execute(&pool)
+    .await
+    .expect("insert users");
+
+    let match_svc = MatchService::new(pool.clone());
+    let m = match_svc
+        .create_match(user_a, user_b, 1.0)
+        .await
+        .expect("create match");
+    let match_id = m.id;
+
+    let mut rng = OsRng;
+    let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("rsa");
+    let private_pem = private_key
+        .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
+        .expect("priv pem")
+        .to_string();
+    let public_pem = private_key
+        .to_public_key()
+        .to_pkcs1_pem(rsa::pkcs1::LineEnding::LF)
+        .expect("pub pem")
+        .to_string();
+    let enc = EncodingKey::from_rsa_pem(private_pem.as_bytes()).expect("enc key");
+    let dec = DecodingKey::from_rsa_pem(public_pem.as_bytes()).expect("dec key");
+    let jwt = JwtValidator::from_decoding_keys(vec![dec], "vow-identity", "vow");
+
+    #[derive(serde::Serialize)]
+    struct Claims {
+        sub: String,
+        exp: i64,
+        iss: &'static str,
+        aud: &'static str,
+    }
+    let token_b = encode(
+        &Header::new(Algorithm::RS256),
+        &Claims {
+            sub: user_b.to_string(),
+            exp: chrono::Utc::now().timestamp() + 3600,
+            iss: "vow-identity",
+            aud: "vow",
+        },
+        &enc,
+    )
+    .expect("mint B");
+
+    let services = router::make_services(pool.clone());
+    let schema = schema::build_schema(services.clone());
+    let state = router::build_app_state(schema, services.clone(), pool, Some(jwt));
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().unwrap();
+    let app = router::build_router(state.clone());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+
+    let ws_url = format!("ws://127.0.0.1:{}/ws?token={}", addr.port(), token_b);
+    let (mut ws, _) = connect_async(ws_url.as_str()).await.expect("ws connect");
+
+    let sub = serde_json::json!({"type": "subscribe", "match_id": match_id}).to_string();
+    ws.send(WsMessage::Text(sub.into()))
+        .await
+        .expect("send subscribe");
+
+    let msg = ws.next().await.expect("frame").expect("ok");
+    match msg {
+        WsMessage::Text(t) => {
+            let t = t.to_string();
+            let v: serde_json::Value = serde_json::from_str(&t).expect("json");
+            assert_eq!(v.get("type").and_then(|x| x.as_str()), Some("subscribed"));
+        }
+        other => panic!("expected Text subscribed, got {:?}", other),
+    }
+
+    let gql_msg = format!(
+        r#"mutation {{
+          sendMessage(input: {{
+            matchId: "{}",
+            senderId: "{}",
+            parentMessageId: null,
+            contentType: "text",
+            body: "hello from ws test"
+          }}) {{ id body }}
+        }}"#,
+        match_id, user_a
+    );
+    let ctx = GraphQLContext::new(
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+        Some(user_a),
+        services.clone(),
+        state.ws_hub.clone(),
+    );
+    let req = graphql_request(&services, ctx, &gql_msg);
+    let res = state.schema.execute(req).await;
+    assert!(
+        res.errors.is_empty(),
+        "sendMessage errors: {:?}",
+        res.errors
+    );
+
+    let msg2 = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
+        .await
+        .expect("timeout ws recv")
+        .expect("frame")
+        .expect("ws ok");
+    match msg2 {
+        WsMessage::Text(t) => {
+            let t = t.to_string();
+            let v: serde_json::Value = serde_json::from_str(&t).expect("json");
+            assert_eq!(v.get("type").and_then(|x| x.as_str()), Some("new_message"));
+            assert_eq!(v["match_id"], serde_json::json!(match_id));
+        }
+        other => panic!("expected Text new_message, got {:?}", other),
+    }
 }
